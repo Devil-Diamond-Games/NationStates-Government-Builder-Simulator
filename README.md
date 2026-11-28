@@ -37,10 +37,6 @@ A browser extension (Manifest V3) for **NationStates** (`https://www.nationstate
 * **Fiscal Controls:** Seeded from your nation's live GDP, tax rate, and `<GOVT>` ministry allocations. Adjust tax rates, reallocate ministry sliders, pick a fiscal stance (*Austerity*, *Balanced*, *Stimulus*), and advance fiscal quarters.
 * **World Assembly & Region Desk:** Set a Foreign Policy Doctrine, inspect live General Assembly (`wa=3`) and Security Council (`wa=2`) resolutions with cabinet vote recommendations, inspect your Region's Delegate, Governor, Officers (`X/W/S/A/B/C/E/P`), Polls, and Embassies, and sign bilateral treaties with any NationStates nation.
 
-### Install via Tampermonkey / Violentmonkey (1-Click)
-1. Install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-2. Click **[Install NationStates Government Builder (.user.js)](https://github.com/YOUR_USERNAME/YOUR_REPO/raw/main/ns-gov-builder.user.js)**.
-3. Tampermonkey will automatically open an **Install** prompt—click **Install** and visit NationStates!
 ---
 
 ## File Structure
