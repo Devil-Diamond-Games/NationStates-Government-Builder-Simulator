@@ -6,8 +6,8 @@
 // @match        https://www.nationstates.net/*
 // @grant        none
 // @run-at       document-idle
-// @downloadURL  https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/ns-gov-builder.user.js
-// @updateURL    https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/ns-gov-builder.user.js
+// @downloadURL  https://github.com/Devil-Diamond-Games/NationStates-Government-Builder-Simulator/blob/main/ns-gov-builder.user.js
+// @updateURL    https://github.com/Devil-Diamond-Games/NationStates-Government-Builder-Simulator/blob/main/ns-gov-builder.user.js
 // ==/UserScript==
 
 (() => {
