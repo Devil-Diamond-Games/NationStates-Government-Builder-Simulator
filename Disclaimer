@@ -1,3 +1,11 @@
 ## Disclaimer
 
 This browser extension was created with the assistance of AI. While all features, NationStates API integrations, and simulation mechanics have been structured to follow NationStates API guidelines and run safely in your browser, please report any bugs or unexpected behavior if you encounter them. This is an unofficial fan-made tool and is not affiliated with or endorsed by NationStates.
+
+Feel free to modify this project to better suit your personal NationStates playstyle. I created this tool to enhance my own gameplay experience, providing a creative alternative to routine tasks like answering issues—a repetitive cycle that often leads to player burnout and nations falling into CTE. By streamlining these administrative duties, this extension allows you to focus on the aspects of nation-building you find most engaging, ensuring your nation remains active and thriving without the exhaustion of manual overhead.
+
+### Purpose of Modification:
+*   **Customization:** Adjust the automated decision-making logic to align with your specific political or economic goals.
+*   **Efficiency:** Add features that cater to your unique playstyle, whether you focus on roleplay, regional defense, or pure statistical growth.
+*   **Community Contribution:** Refine the codebase to improve performance or stability for yourself and other users who share your approach to the game.
+*   **Burnout Prevention:** Implement personalized workflows that mitigate the grind of repetitive tasks, helping you maintain long-term engagement with your nation.
