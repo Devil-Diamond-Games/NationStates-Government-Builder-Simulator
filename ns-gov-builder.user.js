@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         NationStates Government Builder & Simulator
-// @namespace    https://github.com/Devil-Diamond-Games/NationStates-Government-Builder-Simulator/blob/main/ns-gov-builder.user.js
+// @namespace    https://github.com/Devil-Diamond-Games/NationStates-Government-Builder-Simulator
 // @version      2.0.0
 // @description  Adds a persistent interactive government system, procedural legislature, fiscal simulator, factbook summarizer, and issue-linked events to NationStates.
 // @match        https://www.nationstates.net/*
