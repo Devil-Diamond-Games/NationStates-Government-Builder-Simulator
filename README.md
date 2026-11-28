@@ -48,6 +48,7 @@ ns-government-extension/
 │   ├── medium.png
 │   └── large.png
 ├── manifest.json
+├── Political Compass Guide (-1.0 to +1.0)
 ├── styles.css
 ├── content.js
 └── README.md
