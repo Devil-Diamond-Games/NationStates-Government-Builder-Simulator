@@ -3,14 +3,21 @@
 
   const API_URL = "https://www.nationstates.net/cgi-bin/api.cgi";
   const API_VERSION = "13";
-  const SCRIPT_ID = "NS_Gov_Builder_Extension_v1";
+  const SCRIPT_ID = "NS_Gov_Builder_Extension_v2";
   const CACHE_TTL_MS = 5 * 60 * 1000;
   const STORAGE_KEY = "ns_gov_sim_state_v1";
+  const PENDING_ISSUE_KEY = "nsgov_pending_issue_v2";
 
   const AUTHORITY_CODES = {
     X: "Executive", W: "World Assembly", S: "Succession", A: "Appearance",
     B: "Border Control", C: "Communications", E: "Embassies", P: "Polls"
   };
+
+  const MINISTRIES = [
+    "ADMINISTRATION", "COMMERCE", "DEFENCE", "EDUCATION", "ENVIRONMENT",
+    "HEALTHCARE", "INTERNATIONALAID", "LAWANDORDER", "PUBLICTRANSPORT",
+    "SOCIALEQUALITY", "SPIRITUALITY"
+  ];
 
   const DOCTRINES = {
     internationalist: { label: "Free-Trade Internationalist", econ: 0.4, civil: 0.5, authority: -0.2, tradeBonus: 0.35 },
@@ -28,10 +35,10 @@
       decreeMode: false, vetoEnabled: false, thresholdPct: 50,
       compass: { econ: 0.1, civil: 0.6, authority: -0.4 },
       defaultFactions: [
-        { name: "Social Democratic Party", seats: 38, color: "#e04f5f", econ: -0.5, civil: 0.6, authority: -0.3, inGov: true },
-        { name: "Liberal Reform Bloc", seats: 18, color: "#f0b429", econ: 0.4, civil: 0.8, authority: -0.6, inGov: true },
-        { name: "Conservative Union", seats: 30, color: "#3b82f6", econ: 0.6, civil: -0.1, authority: 0.3, inGov: false },
-        { name: "Green Alliance", seats: 14, color: "#22c55e", econ: -0.3, civil: 0.7, authority: -0.5, inGov: false }
+        { name: "Social Democratic Party", seats: 38, color: "#e04f5f", econ: -0.5, civil: 0.6, authority: -0.3, inGov: true, allied: false },
+        { name: "Liberal Reform Bloc", seats: 18, color: "#f0b429", econ: 0.4, civil: 0.8, authority: -0.6, inGov: true, allied: false },
+        { name: "Conservative Union", seats: 30, color: "#3b82f6", econ: 0.6, civil: -0.1, authority: 0.3, inGov: false, allied: false },
+        { name: "Green Alliance", seats: 14, color: "#22c55e", econ: -0.3, civil: 0.7, authority: -0.5, inGov: false, allied: false }
       ]
     },
     presidential_republic: {
@@ -41,9 +48,9 @@
       decreeMode: false, vetoEnabled: true, thresholdPct: 50,
       compass: { econ: 0.3, civil: 0.3, authority: 0.1 },
       defaultFactions: [
-        { name: "National Civic Party", seats: 46, color: "#3b82f6", econ: 0.4, civil: 0.2, authority: 0.2, inGov: true },
-        { name: "Progressive Coalition", seats: 42, color: "#e04f5f", econ: -0.4, civil: 0.6, authority: -0.2, inGov: false },
-        { name: "Liberty Independents", seats: 12, color: "#f59e0b", econ: 0.7, civil: 0.5, authority: -0.6, inGov: true }
+        { name: "National Civic Party", seats: 46, color: "#3b82f6", econ: 0.4, civil: 0.2, authority: 0.2, inGov: true, allied: false },
+        { name: "Progressive Coalition", seats: 42, color: "#e04f5f", econ: -0.4, civil: 0.6, authority: -0.2, inGov: false, allied: false },
+        { name: "Liberty Independents", seats: 12, color: "#f59e0b", econ: 0.7, civil: 0.5, authority: -0.6, inGov: true, allied: false }
       ]
     },
     constitutional_monarchy: {
@@ -53,9 +60,9 @@
       decreeMode: false, vetoEnabled: true, thresholdPct: 50,
       compass: { econ: 0.2, civil: 0.4, authority: 0.1 },
       defaultFactions: [
-        { name: "Crown Loyalists", seats: 34, color: "#8b5cf6", econ: 0.3, civil: 0.1, authority: 0.3, inGov: true },
-        { name: "Commonwealth Labour", seats: 36, color: "#e04f5f", econ: -0.4, civil: 0.5, authority: -0.2, inGov: false },
-        { name: "Civic Liberals", seats: 30, color: "#f0b429", econ: 0.4, civil: 0.7, authority: -0.4, inGov: true }
+        { name: "Crown Loyalists", seats: 34, color: "#8b5cf6", econ: 0.3, civil: 0.1, authority: 0.3, inGov: true, allied: false },
+        { name: "Commonwealth Labour", seats: 36, color: "#e04f5f", econ: -0.4, civil: 0.5, authority: -0.2, inGov: false, allied: false },
+        { name: "Civic Liberals", seats: 30, color: "#f0b429", econ: 0.4, civil: 0.7, authority: -0.4, inGov: true, allied: false }
       ]
     },
     absolute_monarchy: {
@@ -65,9 +72,9 @@
       decreeMode: true, vetoEnabled: true, thresholdPct: 35,
       compass: { econ: 0.2, civil: -0.5, authority: 0.9 },
       defaultFactions: [
-        { name: "Imperial Court", seats: 55, color: "#a855f7", econ: 0.2, civil: -0.6, authority: 0.9, inGov: true },
-        { name: "Noble Houses", seats: 30, color: "#d97706", econ: 0.6, civil: -0.3, authority: 0.6, inGov: true },
-        { name: "Merchant Guilds", seats: 15, color: "#10b981", econ: 0.8, civil: 0.2, authority: 0.0, inGov: false }
+        { name: "Imperial Court", seats: 55, color: "#a855f7", econ: 0.2, civil: -0.6, authority: 0.9, inGov: true, allied: false },
+        { name: "Noble Houses", seats: 30, color: "#d97706", econ: 0.6, civil: -0.3, authority: 0.6, inGov: true, allied: false },
+        { name: "Merchant Guilds", seats: 15, color: "#10b981", econ: 0.8, civil: 0.2, authority: 0.0, inGov: false, allied: false }
       ]
     },
     technocratic_directorate: {
@@ -77,9 +84,9 @@
       decreeMode: false, vetoEnabled: false, thresholdPct: 55,
       compass: { econ: 0.1, civil: 0.1, authority: 0.4 },
       defaultFactions: [
-        { name: "Cybernetic Planners", seats: 44, color: "#06b6d4", econ: -0.1, civil: 0.2, authority: 0.5, inGov: true },
-        { name: "Applied Economists", seats: 32, color: "#3b82f6", econ: 0.5, civil: 0.3, authority: 0.2, inGov: true },
-        { name: "Bio-Environmentalists", seats: 24, color: "#22c55e", econ: -0.3, civil: 0.4, authority: 0.1, inGov: false }
+        { name: "Cybernetic Planners", seats: 44, color: "#06b6d4", econ: -0.1, civil: 0.2, authority: 0.5, inGov: true, allied: false },
+        { name: "Applied Economists", seats: 32, color: "#3b82f6", econ: 0.5, civil: 0.3, authority: 0.2, inGov: true, allied: false },
+        { name: "Bio-Environmentalists", seats: 24, color: "#22c55e", econ: -0.3, civil: 0.4, authority: 0.1, inGov: false, allied: false }
       ]
     },
     socialist_council: {
@@ -89,9 +96,9 @@
       decreeMode: false, vetoEnabled: false, thresholdPct: 50,
       compass: { econ: -0.8, civil: 0.1, authority: 0.3 },
       defaultFactions: [
-        { name: "Industrial Syndicates", seats: 45, color: "#ef4444", econ: -0.8, civil: 0.0, authority: 0.4, inGov: true },
-        { name: "Democratic Socialists", seats: 35, color: "#f97316", econ: -0.6, civil: 0.6, authority: -0.2, inGov: true },
-        { name: "Agrarian Communes", seats: 20, color: "#22c55e", econ: -0.7, civil: 0.2, authority: 0.1, inGov: false }
+        { name: "Industrial Syndicates", seats: 45, color: "#ef4444", econ: -0.8, civil: 0.0, authority: 0.4, inGov: true, allied: false },
+        { name: "Democratic Socialists", seats: 35, color: "#f97316", econ: -0.6, civil: 0.6, authority: -0.2, inGov: true, allied: false },
+        { name: "Agrarian Communes", seats: 20, color: "#22c55e", econ: -0.7, civil: 0.2, authority: 0.1, inGov: false, allied: false }
       ]
     },
     military_junta: {
@@ -101,9 +108,9 @@
       decreeMode: true, vetoEnabled: true, thresholdPct: 40,
       compass: { econ: 0.1, civil: -0.7, authority: 0.9 },
       defaultFactions: [
-        { name: "Armed Forces Command", seats: 60, color: "#475569", econ: 0.0, civil: -0.8, authority: 0.9, inGov: true },
-        { name: "Internal Security Directorate", seats: 25, color: "#dc2626", econ: -0.2, civil: -0.9, authority: 0.9, inGov: true },
-        { name: "Civilian Technocrats", seats: 15, color: "#0ea5e9", econ: 0.5, civil: -0.1, authority: 0.3, inGov: false }
+        { name: "Armed Forces Command", seats: 60, color: "#475569", econ: 0.0, civil: -0.8, authority: 0.9, inGov: true, allied: false },
+        { name: "Internal Security Directorate", seats: 25, color: "#dc2626", econ: -0.2, civil: -0.9, authority: 0.9, inGov: true, allied: false },
+        { name: "Civilian Technocrats", seats: 15, color: "#0ea5e9", econ: 0.5, civil: -0.1, authority: 0.3, inGov: false, allied: false }
       ]
     },
     theocratic_conclave: {
@@ -113,9 +120,9 @@
       decreeMode: true, vetoEnabled: true, thresholdPct: 50,
       compass: { econ: -0.1, civil: -0.6, authority: 0.8 },
       defaultFactions: [
-        { name: "Orthodox Clerics", seats: 52, color: "#eab308", econ: -0.1, civil: -0.8, authority: 0.9, inGov: true },
-        { name: "Reformist Orders", seats: 28, color: "#14b8a6", econ: -0.2, civil: 0.1, authority: 0.2, inGov: true },
-        { name: "Lay Guilds", seats: 20, color: "#64748b", econ: 0.4, civil: 0.0, authority: 0.3, inGov: false }
+        { name: "Orthodox Clerics", seats: 52, color: "#eab308", econ: -0.1, civil: -0.8, authority: 0.9, inGov: true, allied: false },
+        { name: "Reformist Orders", seats: 28, color: "#14b8a6", econ: -0.2, civil: 0.1, authority: 0.2, inGov: true, allied: false },
+        { name: "Lay Guilds", seats: 20, color: "#64748b", econ: 0.4, civil: 0.0, authority: 0.3, inGov: false, allied: false }
       ]
     }
   };
@@ -129,49 +136,25 @@
     { id: "civil_liberties_charter", title: "Constitutional Civil Liberties Charter", ministry: "LAWANDORDER", summary: "Protects free speech, press independence, privacy, and due process.", effects: { approval: +4.0, stability: +1.5, gdpGrowthDelta: +0.10, budgetShift: { ADMINISTRATION: -1 } }, compass: { econ: 0.1, civil: 0.9, authority: -0.8 } },
     { id: "public_order_act", title: "Internal Security & Public Order Act", ministry: "LAWANDORDER", summary: "Expands policing powers, intelligence monitoring, and emergency curfews.", effects: { approval: -2.5, stability: +4.0, gdpGrowthDelta: -0.05, budgetShift: { LAWANDORDER: +4 } }, compass: { econ: 0.0, civil: -0.8, authority: 0.9 } },
     { id: "labor_rights_act", title: "Collective Bargaining & Wage Floor Act", ministry: "SOCIALEQUALITY", summary: "Strengthens union representation, workplace safety, and minimum wages.", effects: { approval: +3.5, stability: +1.0, gdpGrowthDelta: -0.10, budgetShift: { SOCIALEQUALITY: +3 } }, compass: { econ: -0.8, civil: 0.5, authority: -0.1 } },
-    { id: "free_trade_port", title: "Free Port & Customs Deregulation Act", ministry: "COMMERCE", summary: "Eliminates tariffs on industrial imports and establishes special economic zones.", effects: { approval: +0.5, stability: 0.0, gdpGrowthDelta: +0.55, budgetShift: { COMMERCE: +2, PUBLICTRANSPORT: +1 } }, compass: { econ: 0.8, civil: 0.4, authority: -0.4 } },
-    { id: "anticorruption_board", title: "Independent Anti-Corruption Commission", ministry: "ADMINISTRATION", summary: "Mandates public procurement audits and asset disclosures for ministers.", effects: { approval: +3.5, stability: +3.0, gdpGrowthDelta: +0.15, budgetShift: { ADMINISTRATION: +1 } }, compass: { econ: 0.0, civil: 0.6, authority: -0.5 } },
-    { id: "austerity_balance", title: "Fiscal Balance & Debt Reduction Act", ministry: "ADMINISTRATION", summary: "Cuts discretionary ministry overhead to restore budget surplus.", effects: { approval: -3.5, stability: -1.5, gdpGrowthDelta: -0.20, budgetShift: { ADMINISTRATION: -2, SOCIALEQUALITY: -1 } }, compass: { econ: 0.7, civil: 0.0, authority: 0.1 } },
-    { id: "foreign_aid_compact", title: "Global Development & Relief Compact", ministry: "INTERNATIONALAID", summary: "Expands overseas humanitarian missions and diplomatic scholarships.", effects: { approval: +1.0, stability: +0.5, gdpGrowthDelta: +0.05, budgetShift: { INTERNATIONALAID: +3 } }, compass: { econ: -0.3, civil: 0.6, authority: -0.3 } }
+    { id: "austerity_balance", title: "Fiscal Balance & Debt Reduction Act", ministry: "ADMINISTRATION", summary: "Cuts discretionary ministry overhead to restore budget surplus.", effects: { approval: -3.5, stability: -1.5, gdpGrowthDelta: -0.20, budgetShift: { ADMINISTRATION: -2, SOCIALEQUALITY: -1 } }, compass: { econ: 0.7, civil: 0.0, authority: 0.1 } }
   ];
 
   const CRISIS_POOL = [
-    {
-      id: "energy_shock", title: "Global Energy Price Spike",
-      desc: "Fuel and electricity costs jumped 28% this quarter, straining households and factories.",
-      options: [
-        { label: "Subsidize Energy Bills (High Deficit, +Approval)", approval: +4, stability: +2, growth: -0.2, debtDelta: 0.015 },
-        { label: "Fast-Track Domestic Grid & Drilling (+Growth, -Green)", approval: -1, stability: +1, growth: +0.6, debtDelta: 0.004 },
-        { label: "Let Market Prices Adjust (+Fiscal Balance, -Approval)", approval: -5, stability: -3, growth: +0.1, debtDelta: -0.005 }
-      ]
-    },
-    {
-      id: "labor_strike", title: "National Transit & Logistics Strike",
-      desc: "Transport unions have halted major freight corridors demanding wage indexation.",
-      options: [
-        { label: "Negotiate Wage Deal (+Approval, +Spending)", approval: +3, stability: +4, growth: -0.2, debtDelta: 0.010 },
-        { label: "Enforce Back-to-Work Order (+Stability, -Approval)", approval: -4, stability: +2, growth: +0.3, debtDelta: 0.0 },
-        { label: "Appoint Independent Arbitrator (Balanced)", approval: +1, stability: +2, growth: 0.0, debtDelta: 0.003 }
-      ]
-    },
-    {
-      id: "tech_boom", title: "Sovereign Tech & AI Investment Wave",
-      desc: "Venture capital and foreign labs want regulatory clarity to build major campuses.",
-      options: [
-        { label: "Offer R&D Tax Credits (+Growth, +Commerce)", approval: +1, stability: +1, growth: +0.8, debtDelta: 0.006 },
-        { label: "Enact Strict Data & Labor Guardrails (+Approval, +Civil)", approval: +3, stability: +2, growth: +0.2, debtDelta: 0.0 },
-        { label: "Launch Sovereign Public Tech Fund (+Debt, +Education)", approval: +2, stability: +1, growth: +0.5, debtDelta: 0.012 }
-      ]
-    },
-    {
-      id: "coalition_scandal", title: "Procurement Audit Controversy",
-      desc: "Investigative journalists uncovered questionable ministry contracts in the capital.",
-      options: [
-        { label: "Dismiss Implicated Minister & Audit (+Stability, -Short-term)", approval: +2, stability: +4, growth: 0.0, debtDelta: 0.0 },
-        { label: "Defend Cabinet & Classify Report (-Approval, -Stability)", approval: -5, stability: -4, growth: 0.0, debtDelta: 0.0 },
-        { label: "Pass Transparency Reform Package (+Approval)", approval: +4, stability: +3, growth: +0.1, debtDelta: 0.002 }
-      ]
-    }
+    { id: "energy_shock", title: "Global Energy Price Spike", desc: "Fuel and electricity costs jumped 28% this quarter, straining households and factories.", options: [
+      { label: "Subsidize Energy Bills (High Deficit, +Approval)", approval: +4, stability: +2, growth: -0.2, debtDelta: 0.015 },
+      { label: "Fast-Track Domestic Grid & Drilling (+Growth, -Green)", approval: -1, stability: +1, growth: +0.6, debtDelta: 0.004 },
+      { label: "Let Market Prices Adjust (+Fiscal Balance, -Approval)", approval: -5, stability: -3, growth: +0.1, debtDelta: -0.005 }
+    ] },
+    { id: "labor_strike", title: "National Transit & Logistics Strike", desc: "Transport unions have halted major freight corridors demanding wage indexation.", options: [
+      { label: "Negotiate Wage Deal (+Approval, +Spending)", approval: +3, stability: +4, growth: -0.2, debtDelta: 0.010 },
+      { label: "Enforce Back-to-Work Order (+Stability, -Approval)", approval: -4, stability: +2, growth: +0.3, debtDelta: 0.0 },
+      { label: "Appoint Independent Arbitrator (Balanced)", approval: +1, stability: +2, growth: 0.0, debtDelta: 0.003 }
+    ] },
+    { id: "tech_boom", title: "Sovereign Tech & AI Investment Wave", desc: "Venture capital and foreign labs want regulatory clarity to build major campuses.", options: [
+      { label: "Offer R&D Tax Credits (+Growth, +Commerce)", approval: +1, stability: +1, growth: +0.8, debtDelta: 0.006 },
+      { label: "Enact Strict Data & Labor Guardrails (+Approval, +Civil)", approval: +3, stability: +2, growth: +0.2, debtDelta: 0.0 },
+      { label: "Launch Sovereign Public Tech Fund (+Debt, +Education)", approval: +2, stability: +1, growth: +0.5, debtDelta: 0.012 }
+    ] }
   ];
 
   const OPTION_KEYWORDS = [
@@ -319,6 +302,14 @@
     };
   }
 
+  function cleanBBCode(raw) {
+    return String(raw || "")
+      .replace(/\[url=[^\]]*\]|\[\/url\]|\[color=[^\]]*\]|\[\/color\]|\[size=[^\]]*\]|\[\/size\]|\[img\][^\[]*\[\/img\]/gi, " ")
+      .replace(/\[[^\]]+\]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function parseNSLink(rawUrl) {
     const s = String(rawUrl || "").trim();
     const idMatch = s.match(/(?:^|[/?&])id=(\d+)/i) || s.match(/^(\d+)$/);
@@ -332,15 +323,38 @@
     };
   }
 
-  function cleanBBCode(raw) {
-    return String(raw || "")
-      .replace(/\[url=[^\]]*\]|\[\/url\]|\[color=[^\]]*\]|\[\/color\]|\[size=[^\]]*\]|\[\/size\]|\[img\][^\[]*\[\/img\]/gi, " ")
-      .replace(/\[[^\]]+\]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+  function summarizeDocumentText(title, rawText) {
+    const clean = cleanBBCode(rawText);
+    const words = clean ? clean.split(/\s+/).length : 0;
+    const sentences = clean.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.length >= 25 && !/^http/i.test(s));
+    const corpus = `${title} ${clean}`.toLowerCase();
+
+    const topicRules = [
+      ["Constitution & Gov", /(constitution|parliament|monarch|president|republic|commissioner|court|ministry|council)/],
+      ["Political Parties", /(party|parties|coalition|election|opposition|seats|faction|voter)/],
+      ["Economy & Trade", /(tax|trade|market|economy|industry|bank|debt|commerce|budget|wealth)/],
+      ["Defense & Security", /(war|military|army|defense|defence|border|security|police|terror)/],
+      ["Culture & Heritage", /(heritage|tradition|church|religion|tribe|tribal|culture|history)/],
+      ["Rights & Reform", /(freedom|rights|civil|reform|democracy|secular|equality)/],
+      ["Infrastructure & Tech", /(tech|rail|science|green|environment|climate|health|education)/]
+    ];
+    const topics = topicRules.filter(([, re]) => re.test(corpus)).map(([label]) => label).slice(0, 4);
+    if (!topics.length) topics.push("General Reference");
+
+    let summary = sentences.slice(0, 3).join(" ");
+    if (!summary) summary = clean.slice(0, 320);
+    if (summary.length > 380) summary = summary.slice(0, 377) + "...";
+
+    return {
+      words,
+      topics,
+      sentences,
+      pageOffset: 0,
+      summary: summary || "No text body returned. If this is a multi-section Factbook, open it directly on NationStates and click Summarize Page."
+    };
   }
 
-  async function fetchDispatchOrFactbook(rawUrl, fallbackNationId, customTitle = "", domText = "") {
+  async function fetchAndSummarizeDispatch(rawUrl, fallbackNationId, customTitle = "", domText = "") {
     const parsed = parseNSLink(rawUrl);
     let dispatchId = parsed.dispatchId;
     let title = customTitle.trim();
@@ -356,17 +370,20 @@
         const all = Array.from(listDoc.querySelectorAll("DISPATCHLIST > DISPATCH"));
         const factbooks = all.filter((d) => /factbook/i.test(d.querySelector("CATEGORY")?.textContent || ""));
         const pool = factbooks.length ? factbooks : all;
-        if (pool.length) {
-          const pick = pool[Math.floor(Math.random() * pool.length)];
-          dispatchId = pick.getAttribute("id") || "";
-          if (!title) title = (pick.querySelector("TITLE")?.textContent || "").trim();
-          category = (pick.querySelector("CATEGORY")?.textContent || category).trim();
-          subcategory = (pick.querySelector("SUBCATEGORY")?.textContent || "").trim();
+        for (const entry of pool.slice(0, 2)) {
+          const eid = entry.getAttribute("id") || "";
+          if (!dispatchId) dispatchId = eid;
+          if (!title) title = (entry.querySelector("TITLE")?.textContent || "").trim();
+          category = (entry.querySelector("CATEGORY")?.textContent || category).trim();
+          subcategory = (entry.querySelector("SUBCATEGORY")?.textContent || "").trim();
+          if (eid && /^\d+$/.test(eid)) {
+            const dDoc = await apiFetchXml({}, `dispatch;dispatchid=${eid}`);
+            const t = dDoc.querySelector("DISPATCH > TEXT")?.textContent || "";
+            if (t) combinedText += " " + cleanBBCode(t);
+          }
         }
       } catch {}
-    }
-
-    if (dispatchId && /^\d+$/.test(dispatchId)) {
+    } else if (dispatchId && /^\d+$/.test(dispatchId)) {
       try {
         const doc = await apiFetchXml({}, `dispatch;dispatchid=${dispatchId}`);
         const d = doc.querySelector("DISPATCH");
@@ -384,135 +401,94 @@
       combinedText = cleanBBCode(domText);
     }
 
+    const finalTitle = title || (parsed.isFactbook ? `${author} National Factbook` : `Dispatch #${dispatchId || "Entry"}`);
+    const meta = summarizeDocumentText(finalTitle, combinedText);
     return {
       id: `lnk_${Date.now()}`,
       url: parsed.url || `https://www.nationstates.net/nation=${fallbackNationId}/detail=factbook`,
       dispatchId,
-      title: title || (parsed.isFactbook ? `${author} National Factbook` : `Dispatch #${dispatchId || "Archive"}`),
-      category, subcategory, author, text: combinedText, usedIndices: [],
+      title: finalTitle,
+      category, subcategory, author,
+      words: meta.words,
+      topics: meta.topics,
+      sentences: meta.sentences,
+      pageOffset: 0,
+      summary: meta.summary,
       addedAt: new Date().toLocaleTimeString()
     };
   }
 
-  function extractSubjectFromSentence(sentence, fallback) {
-    const matches = sentence.match(/\b[A-Z][a-zA-Z'-]{2,}(?:\s+[A-Z][a-zA-Z'-]{2,}){0,2}\b/g) || [];
-    const skip = new Set(["The", "This", "That", "They", "Their", "While", "However", "Additionally", "Positioned", "Major", "Minor", "Key"]);
-    const filtered = matches.filter((m) => !skip.has(m.split(" ")[0]));
-    return filtered[0] || fallback;
-  }
-
-  function generateNewsAndEventFromLink(linkObj, gov, api) {
-    const cleanText = cleanBBCode(linkObj.text || "");
-    const sentences = cleanText
-      .split(/(?<=[.!?])\s+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 30 && !/^http/i.test(s));
-
-    linkObj.usedIndices = linkObj.usedIndices || [];
-    let excerpt = "";
-
-    if (sentences.length) {
-      let available = sentences.map((_, i) => i).filter((i) => !linkObj.usedIndices.includes(i));
-      if (!available.length) {
-        linkObj.usedIndices = [];
-        available = sentences.map((_, i) => i);
-      }
-      const chosenIdx = available[Math.floor(Math.random() * available.length)];
-      linkObj.usedIndices.push(chosenIdx);
-      excerpt = sentences[chosenIdx];
-      if (excerpt.length > 210) excerpt = excerpt.slice(0, 207) + "...";
-    }
-
-    const corpus = `${excerpt || linkObj.title} ${linkObj.category} ${linkObj.subcategory}`.toLowerCase();
-    const nationLabel = api?.fullname || gov.customName;
+  function buildEventFromAnsweredIssue(issueTitle, optionText, gov, api) {
+    const analysis = analyzeIssueOptionText(optionText, gov);
+    const lower = `${issueTitle} ${optionText}`.toLowerCase();
     const leadParty = gov.factions.filter((f) => f.inGov).map((f) => f.name)[0] || "the Ruling Coalition";
-    const oppParty = gov.factions.filter((f) => !f.inGov).map((f) => f.name)[0] || "Opposition Blocs";
+    const oppParty = gov.factions.filter((f) => !f.inGov).map((f) => f.name)[0] || "the Opposition";
     const chamber = gov.legislatureTitle || "Legislature";
-    const subject = extractSubjectFromSentence(excerpt, linkObj.title);
+    const primaryMinistry = analysis.matchedMinistries[0] || "ADMINISTRATION";
+    const cleanIssue = (issueTitle || "Recent Legislation").replace(/^Issue\s*#?\d*:?\s*/i, "").trim();
+    const shortChoice = optionText.replace(/\s+/g, " ").trim().slice(0, 150);
 
-    let theme = "constitutional";
-    if (/(war|military|army|defense|defence|border|security|guard|terror|insurgent|extremist|supremac)/.test(corpus)) theme = "security";
-    else if (/(tax|trade|market|economy|industry|bank|debt|commerce|budget|wealth|business|financial|fiscal)/.test(corpus)) theme = "economy";
-    else if (/(monarch|crown|church|priest|bishop|tribe|tribal|heritage|tradition|nobility|king|queen|elder|ancest)/.test(corpus)) theme = "heritage";
-    else if (/(reform|election|vote|freedom|rights|secular|republic|constitution|court|parliament|democra)/.test(corpus)) theme = "reform";
-    else if (/(tech|rail|science|green|environment|climate|health|hospital|school|university|modern)/.test(corpus)) theme = "modernization";
+    let theme = "general";
+    if (/(tax|budget|bank|business|trade|wage|economy|market|tariff|subsid)/.test(lower)) theme = "economy";
+    else if (/(army|military|police|border|war|security|surveillance|crime|jail|terror)/.test(lower)) theme = "security";
+    else if (/(hospital|doctor|health|vaccine|school|university|science|environment|climate|rail)/.test(lower)) theme = "public";
+    else if (/(rights|freedom|religion|church|press|speech|election|vote|court|protest)/.test(lower)) theme = "rights";
 
-    const headlineTemplates = {
-      security: [`Security Briefing Focuses on ${subject}`, `Alert Over ${subject} Raises Questions in ${chamber}`],
-      economy: [`Financial Press Analyzes ${subject} Outlook`, `${subject} Policy Sparks Economic Debate in ${chamber}`],
-      heritage: [`${subject} Legacy Draws Spotlight Across ${nationLabel}`, `Debate Over ${subject} Rekindles Tradition vs. Change`],
-      reform: [`${oppParty} Pushes Reform Agenda Citing ${subject}`, `Institutional Spotlight Turns to ${subject} in ${chamber}`],
-      modernization: [`Modernization Plans Around ${subject} Gain Momentum`, `Cabinet Reviews ${subject} Development Strategy`],
-      constitutional: [`National Press Spotlight: ${subject}`, `New Commentary Examines ${subject} in ${nationLabel}`]
-    };
-    const pool = headlineTemplates[theme] || headlineTemplates.constitutional;
-    const headline = pool[Math.floor(Math.random() * pool.length)];
-
-    const summary = excerpt
-      ? `Reporting on "${linkObj.title}": "${excerpt}" — ${leadParty} and ${oppParty} weighed in during today's ${chamber} briefing.`
-      : `Dispatches from "${linkObj.title}" prompted fresh debate between ${leadParty} and ${oppParty} in ${chamber}.`;
-
-    const eventMap = {
-      security: {
-        title: `Security Development: ${subject}`,
-        desc: excerpt ? `Intelligence report from "${linkObj.title}": "${excerpt}"` : `Security concerns surrounding ${subject} require a response.`,
-        options: [
-          { label: `Deploy Security Taskforce on ${subject} (+3% Stability, -2% Approval)`, approval: -2, stability: +3, growth: -0.1, debtDelta: 0.006 },
-          { label: `Open ${chamber} Oversight Hearing (+3% Approval, +1% Stability)`, approval: +3, stability: +1, growth: 0.0, debtDelta: 0.002 },
-          { label: "Monitor Situation Quietly (+1% Stability)", approval: +1, stability: +1, growth: +0.1, debtDelta: 0.0 }
-        ]
-      },
+    const byTheme = {
       economy: {
-        title: `Economic Shift Around ${subject}`,
-        desc: excerpt ? `Market note from "${linkObj.title}": "${excerpt}"` : `Business groups are reacting to policies on ${subject}.`,
+        title: `Economic Fallout: ${cleanIssue}`,
+        desc: `After enacting "${shortChoice}...", markets and ${primaryMinistry} officials report immediate fiscal reactions across ${api?.fullname || gov.customName}.`,
         options: [
-          { label: "Back Pro-Growth Measures (+0.6% Growth, -1% Approval)", approval: -1, stability: 0, growth: +0.6, debtDelta: 0.004 },
-          { label: "Protect Household Wages (+3.5% Approval, -0.2% Growth)", approval: +3.5, stability: +2, growth: -0.2, debtDelta: 0.008 },
-          { label: "Commission Treasury Audit (+1% Stability, Fiscal Balance)", approval: 0, stability: +1, growth: +0.2, debtDelta: -0.003 }
+          { label: `Stabilize Markets via ${primaryMinistry} (+0.5% Growth, -1% Approval)`, approval: -1.0, stability: +1.0, growth: +0.5, debtDelta: 0.004 },
+          { label: `Protect Citizen Purchasing Power (+3.5% Approval, +Spending)`, approval: +3.5, stability: +2.0, growth: -0.2, debtDelta: 0.009 },
+          { label: `Hold Fiscal Course in ${chamber} (+1.5% Stability, Low Debt)`, approval: +0.5, stability: +1.5, growth: +0.2, debtDelta: -0.003 }
         ]
       },
-      heritage: {
-        title: `Cultural Debate Over ${subject}`,
-        desc: excerpt ? `From "${linkObj.title}": "${excerpt}"` : `${leadParty} and ${oppParty} are clashing over ${subject}.`,
+      security: {
+        title: `Security Aftermath: ${cleanIssue}`,
+        desc: `Following your ruling on "${cleanIssue}", ${leadParty} and ${oppParty} are clashing over enforcement by ${primaryMinistry}.`,
         options: [
-          { label: "Uphold Traditional Mandate (+3% Stability, +1% Approval)", approval: +1, stability: +3, growth: 0.0, debtDelta: 0.003 },
-          { label: `Broker Compromise in ${chamber} (+3% Approval, -1% Stability)`, approval: +3, stability: -1, growth: +0.2, debtDelta: 0.001 },
-          { label: "Fund Cultural Commission (+1.5% Approval, +1.5% Stability)", approval: +1.5, stability: +1.5, growth: 0.0, debtDelta: 0.002 }
+          { label: "Expand Security Readiness (+3.5% Stability, -2% Approval)", approval: -2.0, stability: +3.5, growth: -0.1, debtDelta: 0.007 },
+          { label: `Convene ${chamber} Oversight Review (+3% Approval, +1% Stability)`, approval: +3.0, stability: +1.0, growth: 0.0, debtDelta: 0.002 },
+          { label: "De-escalate & Issue Cabinet Directive (+1.5% Approval)", approval: +1.5, stability: +1.0, growth: +0.1, debtDelta: 0.0 }
         ]
       },
-      reform: {
-        title: `Political Pressure Over ${subject}`,
-        desc: excerpt ? `Petition citing "${linkObj.title}": "${excerpt}"` : `${oppParty} is demanding institutional action on ${subject}.`,
+      public: {
+        title: `Ministry Implementation: ${cleanIssue}`,
+        desc: `Your decision ("${shortChoice}...") created new operational demands for ${primaryMinistry} and regional administrators.`,
         options: [
-          { label: "Pass Transparency & Reform Package (+4% Approval, +1% Stability)", approval: +4, stability: +1, growth: +0.1, debtDelta: 0.001 },
-          { label: `Reaffirm ${gov.headOfStateTitle} Prerogative (+2% Stability, -3% Approval)`, approval: -3, stability: +2, growth: 0.0, debtDelta: 0.0 },
-          { label: "Hold Consultative Assembly Vote (+2% Approval)", approval: +2, stability: -0.5, growth: +0.1, debtDelta: 0.002 }
+          { label: `Boost ${primaryMinistry} Funding (+3% Approval, +0.3% Growth)`, approval: +3.0, stability: +1.5, growth: +0.3, debtDelta: 0.008 },
+          { label: "Streamline With Private Contractors (+0.5% Growth, Low Debt)", approval: 0.0, stability: +0.5, growth: +0.5, debtDelta: 0.001 },
+          { label: "Phase Rollout Over Two Quarters (+1.5% Stability)", approval: +1.0, stability: +1.5, growth: +0.1, debtDelta: -0.002 }
         ]
       },
-      modernization: {
-        title: `Development Initiative: ${subject}`,
-        desc: excerpt ? `Policy highlight from "${linkObj.title}": "${excerpt}"` : `Planners propose new investments tied to ${subject}.`,
+      rights: {
+        title: `Civic Response: ${cleanIssue}`,
+        desc: `Demonstrations and petitions erupted after your decision on "${cleanIssue}". ${oppParty} demands a formal response in ${chamber}.`,
         options: [
-          { label: "Approve Public Capital Grants (+0.5% Growth, +2% Approval)", approval: +2, stability: +1, growth: +0.5, debtDelta: 0.009 },
-          { label: "Invite Private Sector Bids (+0.6% Growth, Low Debt)", approval: 0, stability: +1, growth: +0.6, debtDelta: 0.001 },
-          { label: "Phase In Gradually (+1% Stability, Balanced Budget)", approval: +1, stability: +1, growth: +0.2, debtDelta: -0.002 }
+          { label: "Adopt Compromise Safeguards (+3.5% Approval, +2% Stability)", approval: +3.5, stability: +2.0, growth: 0.0, debtDelta: 0.001 },
+          { label: `Back ${gov.headOfStateTitle} Authority (+2.5% Stability, -2.5% Approval)`, approval: -2.5, stability: +2.5, growth: 0.0, debtDelta: 0.0 },
+          { label: "Let Courts & Regional Councils Interpret (+1% Approval)", approval: +1.0, stability: +1.0, growth: +0.1, debtDelta: 0.0 }
         ]
       },
-      constitutional: {
-        title: `National Spotlight: ${subject}`,
-        desc: excerpt ? `Excerpt from "${linkObj.title}": "${excerpt}"` : `Public debate has centered on ${subject}.`,
+      general: {
+        title: `Aftermath of Issue: ${cleanIssue}`,
+        desc: `Your ruling ("${shortChoice}...") received ${analysis.compositeScore}% alignment with ${gov.customName}. ${leadParty} and ${oppParty} await your follow-up.`,
         options: [
-          { label: `${gov.headOfGovTitle} Backs Initiative (+2.5% Approval)`, approval: +2.5, stability: +1.5, growth: +0.1, debtDelta: 0.0 },
-          { label: `Refer Matter to ${chamber} Committee (+1% Approval, +2% Stability)`, approval: +1, stability: +2, growth: 0.0, debtDelta: 0.0 },
-          { label: "Tie to Economic Stimulus (+0.4% Growth)", approval: +0.5, stability: 0, growth: +0.4, debtDelta: 0.004 }
+          { label: `${gov.headOfGovTitle} Backs Full Enforcement (+2% Approval, +2% Stability)`, approval: +2.0, stability: +2.0, growth: +0.1, debtDelta: 0.002 },
+          { label: `Negotiate Amendments in ${chamber} (+3% Approval)`, approval: +3.0, stability: +0.5, growth: 0.0, debtDelta: 0.001 },
+          { label: "Pair With Economic Deregulation (+0.4% Growth)", approval: 0.0, stability: 0.0, growth: +0.4, debtDelta: -0.002 }
         ]
       }
     };
 
-    const evt = eventMap[theme] || eventMap.constitutional;
+    const chosen = byTheme[theme] || byTheme.general;
     return {
-      newsItem: { id: `news_${Date.now()}`, headline, sourceTitle: linkObj.title, url: linkObj.url, theme: theme.toUpperCase(), summary, time: new Date().toLocaleTimeString() },
-      eventObj: { id: `evt_${Date.now()}`, title: evt.title, desc: evt.desc, sourceTitle: linkObj.title, options: evt.options }
+      id: `evt_iss_${Date.now()}`,
+      title: chosen.title,
+      desc: chosen.desc,
+      sourceTitle: `Issue: ${cleanIssue}`,
+      options: chosen.options
     };
   }
   // === END OF PART 1 — PASTE PART 2 DIRECTLY BELOW THIS LINE ===
@@ -573,12 +549,12 @@
     const ruling = factions.filter((f) => f.inGov);
     const pick = (i) => (ruling[i % ruling.length]?.name || factions[0]?.name || "Independent");
     return [
-      { role: "Finance & Treasury", ministry: "COMMERCE", holder: "Minister Vance", faction: pick(0) },
-      { role: "Defense & Security", ministry: "DEFENCE", holder: "Minister Kestrel", faction: pick(1) },
-      { role: "Health & Welfare", ministry: "HEALTHCARE", holder: "Minister Solis", faction: pick(0) },
-      { role: "Education & Science", ministry: "EDUCATION", holder: "Minister Lin", faction: pick(1) },
-      { role: "Foreign Affairs", ministry: "INTERNATIONALAID", holder: "Minister Moreau", faction: pick(0) },
-      { role: "Interior & Justice", ministry: "LAWANDORDER", holder: "Minister Thorne", faction: pick(1) }
+      { role: "Minister of Finance", ministry: "COMMERCE", holder: "Finance Minister", faction: pick(0) },
+      { role: "Minister of Defense", ministry: "DEFENCE", holder: "Defense Minister", faction: pick(1) },
+      { role: "Minister of Health", ministry: "HEALTHCARE", holder: "Health Minister", faction: pick(0) },
+      { role: "Minister of Education", ministry: "EDUCATION", holder: "Education Minister", faction: pick(1) },
+      { role: "Minister of Foreign Affairs", ministry: "INTERNATIONALAID", holder: "Foreign Minister", faction: pick(0) },
+      { role: "Minister of Justice", ministry: "LAWANDORDER", holder: "Justice Minister", faction: pick(1) }
     ];
   }
 
@@ -590,8 +566,8 @@
     const factions = arch.defaultFactions.map((f) => ({ ...f }));
     return {
       nationId, archetypeKey, customName: arch.label,
-      headOfStateTitle: arch.headOfStateTitle, headOfStateName: apiData?.leader || "Sovereign / President",
-      headOfGovTitle: arch.headOfGovTitle, headOfGovName: apiData?.leader || "Prime Minister",
+      headOfStateTitle: arch.headOfStateTitle, headOfStateName: apiData?.leader || "Head of State",
+      headOfGovTitle: arch.headOfGovTitle, headOfGovName: apiData?.leader || "Head of Government",
       legislatureTitle: arch.legislatureTitle, judiciaryTitle: arch.judiciaryTitle,
       decreeMode: arch.decreeMode, vetoEnabled: arch.vetoEnabled, thresholdPct: arch.thresholdPct,
       doctrine: "internationalist", compass: { ...arch.compass }, factions,
@@ -602,7 +578,8 @@
         growthPct: 1.4, debt: 0, lastBalance: 0, budget
       },
       pendingAssent: null, activeCrisis: null, lastVoteReport: null,
-      linkedDispatches: [], newsFeed: [], enactedLaws: [], treaties: [], gazette: []
+      linkedDispatches: [], generatedBills: [], enactedCustomBills: [],
+      enactedLaws: [], treaties: [], gazette: []
     };
   }
 
@@ -611,12 +588,13 @@
     const arch = GOV_ARCHETYPES[gov.archetypeKey] || GOV_ARCHETYPES.parliamentary_democracy;
     if (gov.vetoEnabled === undefined) gov.vetoEnabled = arch.vetoEnabled;
     if (!gov.doctrine) gov.doctrine = "internationalist";
-    if (!gov.ministers) gov.ministers = createDefaultMinisters(gov.factions || []);
-    if (!gov.linkedDispatches) gov.linkedDispatches = [];
-    if (!gov.newsFeed) gov.newsFeed = [];
-    if (!gov.treaties) gov.treaties = [];
-    if (!gov.enactedLaws) gov.enactedLaws = [];
-    if (!gov.gazette) gov.gazette = [];
+    if (!Array.isArray(gov.ministers)) gov.ministers = createDefaultMinisters(gov.factions || []);
+    if (!Array.isArray(gov.linkedDispatches)) gov.linkedDispatches = [];
+    if (!Array.isArray(gov.generatedBills)) gov.generatedBills = [];
+    if (!Array.isArray(gov.enactedCustomBills)) gov.enactedCustomBills = [];
+    if (!Array.isArray(gov.treaties)) gov.treaties = [];
+    if (!Array.isArray(gov.enactedLaws)) gov.enactedLaws = [];
+    if (!Array.isArray(gov.gazette)) gov.gazette = [];
     if (!gov.sim) {
       gov.sim = {
         quarter: 1, approval: 60.0, stability: 74.0, taxRate: 25.0, gdp: 1000000, growthPct: 1.4, debt: 0, lastBalance: 0,
@@ -702,16 +680,6 @@
     return appState.nations[id];
   }
 
-  async function triggerDispatchStoryAndEvent(gov, api, linkObj) {
-    const { newsItem, eventObj } = generateNewsAndEventFromLink(linkObj, gov, api);
-    gov.newsFeed.unshift(newsItem);
-    gov.newsFeed = gov.newsFeed.slice(0, 25);
-    gov.activeCrisis = eventObj;
-    gov.gazette.unshift({ time: newsItem.time, type: `PRESS • ${newsItem.theme}`, text: `${newsItem.headline} — ${newsItem.summary}` });
-    statusBanner = `News & Event created from "${linkObj.title}"`;
-    await storageSet(appState);
-  }
-
   async function syncActiveNation(force = false) {
     const id = normalizeNationId(appState.activeNation);
     if (!id) return;
@@ -746,6 +714,7 @@
         <div class="nsgov-header">
           <div class="nsgov-title-wrap"><strong>&#127963; National Government System</strong><span id="nsgov-subtitle" class="nsgov-sub"></span></div>
           <div class="nsgov-header-actions">
+            <select id="nsgov-saved-nations" title="Switch between your saved nations"></select>
             <input id="nsgov-nation-input" type="text" placeholder="Nation name..." />
             <button id="nsgov-link-btn" type="button">Link</button>
             <button id="nsgov-sync-btn" type="button" title="Refresh from NationStates API">&#8635;</button>
@@ -767,6 +736,12 @@
 
     document.getElementById("nsgov-launcher").addEventListener("click", () => document.getElementById("nsgov-drawer").classList.toggle("nsgov-hidden"));
     document.getElementById("nsgov-close-btn").addEventListener("click", () => document.getElementById("nsgov-drawer").classList.add("nsgov-hidden"));
+    document.getElementById("nsgov-saved-nations").addEventListener("change", async (e) => {
+      if (!e.target.value) return;
+      appState.activeNation = e.target.value;
+      await storageSet(appState);
+      await syncActiveNation(false);
+    });
     document.getElementById("nsgov-link-btn").addEventListener("click", async () => {
       const val = document.getElementById("nsgov-nation-input").value.trim();
       if (!val) return;
@@ -787,22 +762,33 @@
   function renderPanel() {
     const body = document.getElementById("nsgov-body"), sub = document.getElementById("nsgov-subtitle");
     const statusEl = document.getElementById("nsgov-status"), nationInput = document.getElementById("nsgov-nation-input");
+    const savedSelect = document.getElementById("nsgov-saved-nations");
     const launcherLabel = document.getElementById("nsgov-launcher-label");
     if (!body) return;
     statusEl.textContent = statusBanner || "Ready";
     nationInput.value = appState.activeNation || "";
 
+    const savedIds = Object.keys(appState.nations || {});
+    savedSelect.innerHTML = savedIds.length
+      ? savedIds.map((id) => {
+          const label = appState.nations[id]?.api?.name || appState.nations[id]?.gov?.customName || id;
+          return `<option value="${escapeHtml(id)}" ${id === normalizeNationId(appState.activeNation) ? "selected" : ""}>${escapeHtml(label)}</option>`;
+        }).join("")
+      : `<option value="">No saved nations</option>`;
+
     const bundle = getActiveBundle();
     if (!bundle) {
       sub.textContent = "No nation linked";
       launcherLabel.textContent = "Government";
-      body.innerHTML = `<div class="nsgov-card"><h3>Link Your Nation</h3><p>Enter your NationStates nation name above and click <strong>Link</strong>.</p></div>`;
+      body.innerHTML = `<div class="nsgov-card"><h3>Link Your Nation</h3><p>Enter any NationStates nation name above and click <strong>Link</strong> to begin.</p></div>`;
       return;
     }
 
     const { api, gov } = bundle;
     sub.textContent = `${api ? api.fullname : appState.activeNation} • ${gov.customName}`;
-    launcherLabel.textContent = `${gov.customName.split(" ")[0]} (${Math.round(gov.sim.approval)}%)`;
+    launcherLabel.textContent = gov.activeCrisis
+      ? `⚠️ Event Pending!`
+      : `${gov.customName.split(" ")[0]} (${Math.round(gov.sim.approval)}%)`;
 
     if (currentTab === "overview") renderOverviewTab(body, api, gov);
     else if (currentTab === "legislature") renderLegislatureTab(body, api, gov);
@@ -824,27 +810,39 @@
     const coalSeats = gov.factions.filter((f) => f.inGov).reduce((s, f) => s + Number(f.seats || 0), 0);
     const coalPct = Math.round((coalSeats / totalSeats) * 100);
     const seatsBar = gov.factions.map((f) => `<div title="${escapeHtml(f.name)}: ${f.seats} seats" style="width:${(f.seats / totalSeats) * 100}%;background:${escapeHtml(f.color)};"></div>`).join("");
-    const factionRows = gov.factions.map((f) => `<div class="nsgov-row"><span><span class="nsgov-dot" style="background:${escapeHtml(f.color)}"></span>${escapeHtml(f.name)}</span><span>${f.seats} seats (${((f.seats / totalSeats) * 100).toFixed(1)}%) ${f.inGov ? '<span class="nsgov-pill">Ruling</span>' : '<span class="nsgov-pill muted">Opposition</span>'}</span></div>`).join("");
+    const factionRows = gov.factions.map((f) => `<div class="nsgov-row"><span><span class="nsgov-dot" style="background:${escapeHtml(f.color)}"></span>${escapeHtml(f.name)}</span><span>${f.seats} seats (${((f.seats / totalSeats) * 100).toFixed(1)}%) ${f.inGov ? '<span class="nsgov-pill">Ruling</span>' : (f.allied ? '<span class="nsgov-pill">Allied</span>' : '<span class="nsgov-pill muted">Opposition</span>')}</span></div>`).join("");
     const briefings = buildMinisterialBriefings(api, gov).map((b) => `<div class="nsgov-briefing ${b.level === "warn" ? "warn" : ""}">${escapeHtml(b.text)}</div>`).join("");
     const ministerRows = (gov.ministers || []).map((m) => `<div class="nsgov-row"><span><strong>${escapeHtml(m.role)}</strong> (${escapeHtml(m.faction)})</span><span>${escapeHtml(m.holder)} • ${(gov.sim.budget[m.ministry] || 0).toFixed(1)}%</span></div>`).join("");
 
     const crisisHtml = gov.activeCrisis ? `
       <div class="nsgov-card alert">
         <h3>&#9888; National Event: ${escapeHtml(gov.activeCrisis.title)}</h3>
-        ${gov.activeCrisis.sourceTitle ? `<div class="nsgov-muted" style="margin-top:0;">Triggered by: <strong>${escapeHtml(gov.activeCrisis.sourceTitle)}</strong></div>` : ""}
+        ${gov.activeCrisis.sourceTitle ? `<div class="nsgov-muted" style="margin-top:0;">Related to: <strong>${escapeHtml(gov.activeCrisis.sourceTitle)}</strong></div>` : ""}
         <p>${escapeHtml(gov.activeCrisis.desc)}</p>
         <div class="nsgov-btn-group">${gov.activeCrisis.options.map((opt, idx) => `<button type="button" class="nsgov-crisis-opt" data-idx="${idx}">${escapeHtml(opt.label)}</button>`).join("")}</div>
       </div>` : "";
 
-    const linkedLinksHtml = (gov.linkedDispatches || []).map((lnk, idx) => `
-      <div class="nsgov-link-chip">
-        <div><a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener">${escapeHtml(lnk.title)}</a><div class="nsgov-muted" style="margin:0;">${escapeHtml(lnk.category)}${lnk.subcategory ? ` • ${escapeHtml(lnk.subcategory)}` : ""}</div></div>
-        <div style="display:flex;gap:4px;"><button type="button" class="nsgov-trigger-link secondary" data-idx="${idx}">New Story/Event</button><button type="button" class="nsgov-del-link danger" data-idx="${idx}">&times;</button></div>
-      </div>`).join("") || `<p class="nsgov-muted">No dispatches or factbooks linked yet. Paste a link above to generate news &amp; events!</p>`;
-
-    const newsFeedHtml = (gov.newsFeed || []).slice(0, 5).map((n) => `
-      <div class="nsgov-news-item"><div class="nsgov-news-head">${escapeHtml(n.headline)}</div><div class="nsgov-news-meta">${escapeHtml(n.theme)} &bull; Source: ${escapeHtml(n.sourceTitle)} &bull; ${escapeHtml(n.time)}</div><div>${escapeHtml(n.summary)}</div></div>`
-    ).join("") || `<p class="nsgov-muted">Add a Dispatch or Factbook link to populate the National Press Wire.</p>`;
+    const dispatchSummariesHtml = (gov.linkedDispatches || []).map((lnk, idx) => {
+      const sents = lnk.sentences || [];
+      const off = lnk.pageOffset || 0;
+      const chunk = sents.length ? sents.slice(off, off + 3).join(" ") : lnk.summary;
+      return `
+        <div class="nsgov-summary-box">
+          <div class="nsgov-row" style="padding:0;">
+            <a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener">${escapeHtml(lnk.title)}</a>
+            <button type="button" class="nsgov-del-link danger" data-idx="${idx}">&times;</button>
+          </div>
+          <div class="nsgov-muted" style="margin:2px 0 4px;">
+            ${escapeHtml(lnk.category)}${lnk.subcategory ? ` • ${escapeHtml(lnk.subcategory)}` : ""} • ${lnk.words || 0} words
+            ${(lnk.topics || []).map((t) => ` <span class="nsgov-pill muted">${escapeHtml(t)}</span>`).join("")}
+          </div>
+          <div style="font-size:12px;line-height:1.4;">${escapeHtml(chunk)}</div>
+          ${sents.length > 3 ? `
+            <div class="nsgov-btn-group" style="margin-top:6px;">
+              <button type="button" class="nsgov-sum-next secondary" data-idx="${idx}">Next Section (${off + 1}–${Math.min(off + 3, sents.length)} of ${sents.length})</button>
+            </div>` : ""}
+        </div>`;
+    }).join("") || `<p class="nsgov-muted">No dispatches or factbooks summarized yet. Paste a link above or click Summarize on any NationStates Dispatch/Factbook page.</p>`;
 
     const waVoteStr = api?.wa && !/non-member/i.test(api.wa) ? ` (GA: ${escapeHtml(api.gaVote || "Undecided")} | SC: ${escapeHtml(api.scVote || "Undecided")})` : "";
     const recentLawsHtml = api?.legislation?.length ? `<div class="nsgov-muted" style="margin-top:6px;">Recent NS Legislation: ${escapeHtml(api.legislation.slice(0, 3).join("; "))}</div>` : "";
@@ -858,28 +856,19 @@
       </div>
       ${crisisHtml}
       <div class="nsgov-card">
-        <h3>&#128240; Link Dispatch / Factbook (Generates News &amp; Random Events)</h3>
-        <input id="nsgov-dispatch-url" type="text" placeholder="Paste NationStates Dispatch or Factbook URL (or Dispatch ID)..." />
-        <input id="nsgov-dispatch-title" type="text" placeholder="Optional custom title (auto-detected from API if blank)..." style="margin-top:6px;" />
-        <button id="nsgov-add-dispatch-btn" type="button" style="margin-top:8px;">Link &amp; Generate News + Event</button>
-        <div style="margin-top:6px;">${linkedLinksHtml}</div>
+        <h3>&#128214; Factbook &amp; Dispatch Reader / Summarizer</h3>
+        <input id="nsgov-dispatch-url" type="text" placeholder="Paste NationStates Dispatch or Factbook URL (or ID)..." />
+        <input id="nsgov-dispatch-title" type="text" placeholder="Optional custom label (auto-detected if blank)..." style="margin-top:6px;" />
+        <button id="nsgov-add-dispatch-btn" type="button" style="margin-top:8px;">Read &amp; Summarize</button>
+        <div style="margin-top:6px;">${dispatchSummariesHtml}</div>
       </div>
-      <div class="nsgov-card"><h3>&#128227; National Press Wire</h3>${newsFeedHtml}</div>
       <div class="nsgov-card">
         <h3>Executive Actions</h3>
+        <div class="nsgov-muted" style="margin:0 0 6px;">National Events trigger automatically whenever you answer an Issue on NationStates, or manually below.</div>
         <div class="nsgov-btn-group">
           <button id="nsgov-election-btn" type="button">${gov.decreeMode ? "Reorganize Ruling Council" : "Call Snap Election"}</button>
           <button id="nsgov-address-btn" type="button" class="secondary">National Address</button>
-          <button id="nsgov-crisis-btn" type="button" class="secondary">Trigger Random Event</button>
-        </div>
-        <div class="nsgov-row" style="margin-top:8px;">
-          <span class="nsgov-muted" style="margin:0;">Auto Random Event Pop-ups</span>
-          <select id="nsgov-autoevent-select" style="width:160px;">
-            <option value="60" ${(gov.autoEventSec ?? 180) === 60 ? "selected" : ""}>Every 1 min</option>
-            <option value="180" ${(gov.autoEventSec ?? 180) === 180 ? "selected" : ""}>Every 3 min</option>
-            <option value="600" ${(gov.autoEventSec ?? 180) === 600 ? "selected" : ""}>Every 10 min</option>
-            <option value="0" ${(gov.autoEventSec ?? 180) === 0 ? "selected" : ""}>Manual Only</option>
-          </select>
+          <button id="nsgov-crisis-btn" type="button" class="secondary">Trigger Event Now</button>
         </div>
       </div>
       <div class="nsgov-card"><h3>Ministerial Intelligence Briefings</h3>${briefings}</div>
@@ -905,19 +894,23 @@
       const rawUrl = document.getElementById("nsgov-dispatch-url").value.trim();
       const customTitle = document.getElementById("nsgov-dispatch-title").value.trim();
       if (!rawUrl && !customTitle) return;
-      statusBanner = "Reading Dispatch / Factbook via NationStates API...";
+      statusBanner = "Reading & summarizing Dispatch / Factbook...";
       renderPanel();
-      const linkObj = await fetchDispatchOrFactbook(rawUrl, gov.nationId, customTitle);
+      const linkObj = await fetchAndSummarizeDispatch(rawUrl, gov.nationId, customTitle);
       gov.linkedDispatches.unshift(linkObj);
       gov.linkedDispatches = gov.linkedDispatches.slice(0, 15);
-      await triggerDispatchStoryAndEvent(gov, api, linkObj);
+      statusBanner = `Summarized "${linkObj.title}" (${linkObj.words} words)`;
+      await storageSet(appState);
       renderPanel();
     });
 
-    body.querySelectorAll(".nsgov-trigger-link").forEach((btn) => {
+    body.querySelectorAll(".nsgov-sum-next").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const lnk = gov.linkedDispatches[Number(btn.dataset.idx)];
-        if (lnk) { await triggerDispatchStoryAndEvent(gov, api, lnk); renderPanel(); }
+        if (!lnk || !lnk.sentences?.length) return;
+        lnk.pageOffset = ((lnk.pageOffset || 0) + 3) >= lnk.sentences.length ? 0 : (lnk.pageOffset || 0) + 3;
+        await storageSet(appState);
+        renderPanel();
       });
     });
 
@@ -969,8 +962,8 @@
         if (scoreCompassAlignment(leader, f) >= 45) { f.inGov = true; coal += f.seats; }
       }
       const coalPct = Math.round((coal / chamberSize) * 100);
-      gov.ministers = createDefaultMinisters(gov.factions);
       gov.sim.stability = Math.min(95, Math.max(25, gov.sim.stability + (coalPct > 50 ? 5 : -5)));
+      refreshSessionBills(gov);
       gov.gazette.unshift({ time: new Date().toLocaleTimeString(), type: gov.decreeMode ? "COUNCIL RESHUFFLE" : "GENERAL ELECTION", text: `Led by ${leader.name} (${coal}/${chamberSize} seats, ${coalPct}% in ${gov.legislatureTitle}).` });
       statusBanner = `${gov.decreeMode ? "Council reshuffled" : "Election held"}: ${leader.name} leads (${coal}/${chamberSize})`;
       await storageSet(appState);
@@ -981,29 +974,18 @@
     document.getElementById("nsgov-address-btn").addEventListener("click", async () => {
       gov.sim.approval = Math.min(98, gov.sim.approval + 1.5);
       gov.sim.stability = Math.min(98, gov.sim.stability + 2.0);
-      gov.gazette.unshift({ time: new Date().toLocaleTimeString(), type: "STATE ADDRESS", text: `${gov.headOfGovTitle} ${gov.headOfGovName} delivered a televised national address (+1.5% Approval, +2.0% Stability).` });
+      gov.gazette.unshift({ time: new Date().toLocaleTimeString(), type: "STATE ADDRESS", text: `${gov.headOfGovTitle} ${gov.headOfGovName} delivered a national address (+1.5% Approval, +2.0% Stability).` });
       statusBanner = "National address delivered (+Approval, +Stability).";
       await storageSet(appState);
       renderPanel();
     });
 
     document.getElementById("nsgov-crisis-btn").addEventListener("click", async () => {
-      if (gov.linkedDispatches?.length && Math.random() < 0.65) {
-        await triggerDispatchStoryAndEvent(gov, api, gov.linkedDispatches[Math.floor(Math.random() * gov.linkedDispatches.length)]);
-      } else {
-        const pick = CRISIS_POOL[Math.floor(Math.random() * CRISIS_POOL.length)];
-        gov.activeCrisis = pick;
-        statusBanner = `Urgent briefing: ${pick.title}`;
-        await storageSet(appState);
-      }
-      if (gov.activeCrisis) showEventPopupToast(gov.activeCrisis);
-      renderPanel();
-    });
-
-    document.getElementById("nsgov-autoevent-select").addEventListener("change", async (e) => {
-      gov.autoEventSec = parseInt(e.target.value, 10);
-      statusBanner = gov.autoEventSec ? `Auto random events set to every ${gov.autoEventSec / 60} min.` : "Auto random events turned off.";
+      const pick = CRISIS_POOL[Math.floor(Math.random() * CRISIS_POOL.length)];
+      gov.activeCrisis = pick;
+      statusBanner = `Event triggered: ${pick.title}`;
       await storageSet(appState);
+      showEventPopupToast(gov.activeCrisis);
       renderPanel();
     });
   }
@@ -1029,47 +1011,16 @@
       civil: clampCompass(avgCivil + jitter()),
       authority: clampCompass(avgAuth + jitter())
     };
-
     const sponsorNames = partiesList.map((p) => p.name).join(" + ");
     const leadTag = partiesList.length > 1 ? "Joint" : partiesList[0].name.split(" ")[0];
 
     const archetypes = [
-      {
-        cond: () => compass.civil < -0.45 && compass.authority > 0.45,
-        ministry: "LAWANDORDER",
-        titles: [`${leadTag} Heritage & Public Order Statute`, `${leadTag} National Authority & Tradition Act`, `${leadTag} Sovereign Security & Morality Bill`],
-        summary: "Reinforces centralized state authority, traditional cultural order, and domestic security enforcement."
-      },
-      {
-        cond: () => compass.econ > 0.35 && compass.authority < -0.2,
-        ministry: "COMMERCE",
-        titles: [`${leadTag} Enterprise & Tax Relief Act`, `${leadTag} Free Market Deregulation Charter`, `${leadTag} Fiscal Restraint & Private Growth Bill`],
-        summary: "Cuts business taxes, reduces state bureaucracy, and expands private sector autonomy."
-      },
-      {
-        cond: () => compass.econ < -0.35 && compass.civil > 0.35,
-        ministry: "SOCIALEQUALITY",
-        titles: [`${leadTag} Social Equity & Public Welfare Act`, `${leadTag} Workers' Rights & Healthcare Expansion`, `${leadTag} Universal Opportunity & Green Reform`],
-        summary: "Expands public healthcare, labor protections, social safety nets, and clean infrastructure."
-      },
-      {
-        cond: () => compass.econ < -0.35 && compass.authority >= 0.2,
-        ministry: "ADMINISTRATION",
-        titles: [`${leadTag} State Industry & Equity Mandate`, `${leadTag} National Resource Redistribution Act`, `${leadTag} Public Syndicate & Planning Bill`],
-        summary: "Strengthens centralized economic planning, state-backed welfare, and equitable resource quotas."
-      },
-      {
-        cond: () => compass.civil > 0.4 && compass.authority < -0.2,
-        ministry: "EDUCATION",
-        titles: [`${leadTag} Democratic & Civic Liberties Act`, `${leadTag} Secular Reform & Transparency Charter`, `${leadTag} Local Autonomy & Free Press Bill`],
-        summary: "Decentralizes power, protects civil liberties, and expands transparent representative oversight."
-      },
-      {
-        cond: () => compass.econ > 0.25 && compass.authority >= 0.2,
-        ministry: "DEFENCE",
-        titles: [`${leadTag} Strategic Defense & Industry Act`, `${leadTag} Guild Commerce & Sovereignty Bill`, `${leadTag} National Stability & Growth Compact`],
-        summary: "Balances pro-business industrial investment with strong national defense and executive stability."
-      }
+      { cond: () => compass.civil < -0.45 && compass.authority > 0.45, ministry: "LAWANDORDER", titles: [`${leadTag} Heritage & Public Order Statute`, `${leadTag} National Authority & Tradition Act`], summary: "Reinforces centralized authority, cultural order, and domestic security enforcement." },
+      { cond: () => compass.econ > 0.35 && compass.authority < -0.2, ministry: "COMMERCE", titles: [`${leadTag} Enterprise & Tax Relief Act`, `${leadTag} Free Market Deregulation Charter`], summary: "Cuts business taxes, reduces bureaucracy, and expands private sector autonomy." },
+      { cond: () => compass.econ < -0.35 && compass.civil > 0.35, ministry: "SOCIALEQUALITY", titles: [`${leadTag} Social Equity & Public Welfare Act`, `${leadTag} Workers' Rights & Healthcare Expansion`], summary: "Expands public healthcare, labor protections, social safety nets, and clean infrastructure." },
+      { cond: () => compass.econ < -0.35 && compass.authority >= 0.2, ministry: "ADMINISTRATION", titles: [`${leadTag} State Industry & Equity Mandate`, `${leadTag} National Resource Redistribution Act`], summary: "Strengthens centralized economic planning, state-backed welfare, and equitable quotas." },
+      { cond: () => compass.civil > 0.4 && compass.authority < -0.2, ministry: "EDUCATION", titles: [`${leadTag} Democratic & Civic Liberties Act`, `${leadTag} Secular Reform & Transparency Charter`], summary: "Decentralizes power, protects civil liberties, and expands transparent oversight." },
+      { cond: () => compass.econ > 0.25 && compass.authority >= 0.2, ministry: "DEFENCE", titles: [`${leadTag} Strategic Defense & Industry Act`, `${leadTag} National Stability & Growth Compact`], summary: "Balances industrial investment with strong national defense and executive stability." }
     ];
 
     const matched = archetypes.find((a) => a.cond()) || {
@@ -1079,21 +1030,13 @@
     };
 
     const title = matched.titles[Math.floor(Math.random() * matched.titles.length)];
-    const approvalDelta = Math.round((compass.civil * 2.5 - compass.econ * 1.5 + 1.0) * 10) / 10;
-    const stabilityDelta = Math.round((compass.authority * 2.5 + 0.5) * 10) / 10;
-    const growthDelta = Math.round((compass.econ * 0.45 - Math.max(0, compass.authority) * 0.1 + 0.1) * 100) / 100;
-
     return {
       id: `proc_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
-      title,
-      ministry: matched.ministry,
-      sponsors: sponsorNames,
-      relation: relationLabel,
-      summary: matched.summary,
+      title, ministry: matched.ministry, sponsors: sponsorNames, relation: relationLabel, summary: matched.summary,
       effects: {
-        approval: approvalDelta,
-        stability: stabilityDelta,
-        gdpGrowthDelta: growthDelta,
+        approval: Math.round((compass.civil * 2.5 - compass.econ * 1.5 + 1.0) * 10) / 10,
+        stability: Math.round((compass.authority * 2.5 + 0.5) * 10) / 10,
+        gdpGrowthDelta: Math.round((compass.econ * 0.45 - Math.max(0, compass.authority) * 0.1 + 0.1) * 100) / 100,
         budgetShift: { [matched.ministry]: +3, ADMINISTRATION: -1 }
       },
       compass
@@ -1104,16 +1047,10 @@
     const factions = gov.factions || [];
     if (!factions.length) return;
     const bills = [];
-
     const ruling = factions.filter((f) => f.inGov);
-    if (ruling.length >= 2) {
-      bills.push(buildProceduralBill(ruling, "Ruling Coalition Working Together", gov));
-    }
-
+    if (ruling.length >= 2) bills.push(buildProceduralBill(ruling, "Ruling Coalition Working Together", gov));
     const allied = factions.filter((f) => f.allied);
-    if (allied.length >= 2) {
-      bills.push(buildProceduralBill(allied, "Allied Bloc Working Together", gov));
-    }
+    if (allied.length >= 2) bills.push(buildProceduralBill(allied, "Working Together Pact", gov));
 
     const closePairs = [];
     for (let i = 0; i < factions.length; i++) {
@@ -1133,7 +1070,6 @@
     for (const f of shuffled.slice(0, Math.min(4, shuffled.length))) {
       bills.push(buildProceduralBill([f], f.inGov ? "Ruling Party Proposal" : "Opposition Party Proposal", gov));
     }
-
     gov.generatedBills = bills;
   }
 
@@ -1151,9 +1087,7 @@
   }
 
   function renderLegislatureTab(body, api, gov) {
-    if (!gov.generatedBills || !gov.generatedBills.length) {
-      refreshSessionBills(gov);
-    }
+    if (!gov.generatedBills || !gov.generatedBills.length) refreshSessionBills(gov);
 
     const pendingHtml = gov.pendingAssent ? `
       <div class="nsgov-card alert">
@@ -1168,40 +1102,22 @@
       </div>` : "";
 
     const rulingNames = (gov.factions || []).filter((f) => f.inGov).map((f) => f.name).join(" + ") || "None";
-    const alliedNames = (gov.factions || []).filter((f) => f.allied).map((f) => f.name).join(" + ") || "None (configure in Gov Style)";
+    const alliedNames = (gov.factions || []).filter((f) => f.allied).map((f) => f.name).join(" + ") || "None (set in Gov Style)";
 
     const renderBillCard = (bill) => {
       const enacted = gov.enactedLaws.includes(bill.id), preview = simulateVoteOnTarget(gov, bill.compass);
-      const sponsorLine = bill.sponsors
-        ? `<div class="nsgov-muted" style="margin:2px 0 4px;">Proposed by: <strong>${escapeHtml(bill.sponsors)}</strong> &bull; <span class="nsgov-pill muted">${escapeHtml(bill.relation || "Party Bill")}</span></div>`
-        : "";
-      return `<div class="nsgov-card">
-        <div class="nsgov-row"><strong>${escapeHtml(bill.title)}</strong><span class="nsgov-pill ${preview.passed ? "ok" : "warn"}">${preview.yesPct}% Projected</span></div>
-        ${sponsorLine}
-        <p class="nsgov-muted">${escapeHtml(bill.summary)}</p>
-        <div class="nsgov-btn-group">${enacted
-          ? `<button type="button" class="nsgov-repeal-btn danger" data-bill-id="${escapeHtml(bill.id)}">Repeal Law</button>`
-          : `<button type="button" class="nsgov-bill-btn" data-bill-id="${escapeHtml(bill.id)}">${gov.decreeMode ? "Issue Decree / Put to Council" : "Vote in Legislature"}</button><button type="button" class="nsgov-eo-btn secondary" data-bill-id="${escapeHtml(bill.id)}">Executive Order (-5% Stability)</button>`}
-        </div>
-      </div>`;
+      const sponsorLine = bill.sponsors ? `<div class="nsgov-muted" style="margin:2px 0 4px;">Proposed by: <strong>${escapeHtml(bill.sponsors)}</strong> &bull; <span class="nsgov-pill muted">${escapeHtml(bill.relation || "Party Bill")}</span></div>` : "";
+      return `<div class="nsgov-card"><div class="nsgov-row"><strong>${escapeHtml(bill.title)}</strong><span class="nsgov-pill ${preview.passed ? "ok" : "warn"}">${preview.yesPct}% Projected</span></div>${sponsorLine}<p class="nsgov-muted">${escapeHtml(bill.summary)}</p><div class="nsgov-btn-group">${enacted ? `<button type="button" class="nsgov-repeal-btn danger" data-bill-id="${escapeHtml(bill.id)}">Repeal Law</button>` : `<button type="button" class="nsgov-bill-btn" data-bill-id="${escapeHtml(bill.id)}">${gov.decreeMode ? "Issue Decree / Put to Council" : "Vote in Legislature"}</button><button type="button" class="nsgov-eo-btn secondary" data-bill-id="${escapeHtml(bill.id)}">Executive Order (-5% Stability)</button>`}</div></div>`;
     };
 
     const generatedHtml = (gov.generatedBills || []).map(renderBillCard).join("");
-    const enactedGeneratedHtml = (gov.enactedCustomBills || [])
-      .filter((b) => gov.enactedLaws.includes(b.id) && !(gov.generatedBills || []).some((g) => g.id === b.id))
-      .map(renderBillCard).join("");
+    const enactedGeneratedHtml = (gov.enactedCustomBills || []).filter((b) => gov.enactedLaws.includes(b.id) && !(gov.generatedBills || []).some((g) => g.id === b.id)).map(renderBillCard).join("");
     const classicHtml = LEGISLATIVE_BILLS.map(renderBillCard).join("");
 
     body.innerHTML = `${pendingHtml}${voteReportHtml}
       <div class="nsgov-card">
-        <div class="nsgov-row">
-          <h3 style="margin:0;">Party &amp; Coalition Agenda</h3>
-          <button id="nsgov-refresh-bills-btn" type="button">New Legislative Session</button>
-        </div>
-        <div class="nsgov-muted" style="margin:4px 0 0;">
-          <div><strong>Ruling Coalition:</strong> ${escapeHtml(rulingNames)}</div>
-          <div><strong>Working Together Pact:</strong> ${escapeHtml(alliedNames)}</div>
-        </div>
+        <div class="nsgov-row"><h3 style="margin:0;">Party &amp; Coalition Agenda</h3><button id="nsgov-refresh-bills-btn" type="button">New Legislative Session</button></div>
+        <div class="nsgov-muted" style="margin:4px 0 0;"><div><strong>Ruling Coalition:</strong> ${escapeHtml(rulingNames)}</div><div><strong>Working Together Pact:</strong> ${escapeHtml(alliedNames)}</div></div>
       </div>
       ${generatedHtml}
       ${enactedGeneratedHtml ? `<div class="nsgov-card"><h3>Enacted Party Laws (Statute Book)</h3></div>${enactedGeneratedHtml}` : ""}
@@ -1215,14 +1131,14 @@
         </div>
         <button id="nsgov-custom-bill-btn" type="button" style="margin-top:8px;">Submit Custom Legislation</button>
       </div>
-      <div class="nsgov-card"><h3>Standard Constitutional Bills</h3></div>
-      ${classicHtml}`;
+      <div class="nsgov-card"><h3>Standard Constitutional Bills</h3></div>${classicHtml}`;
 
     document.getElementById("nsgov-refresh-bills-btn").addEventListener("click", async () => {
       refreshSessionBills(gov);
       statusBanner = `Generated ${gov.generatedBills.length} new bills from party ideologies & alliances.`;
       await storageSet(appState); renderPanel();
     });
+
     if (gov.pendingAssent) {
       document.getElementById("nsgov-sign-btn").addEventListener("click", async () => {
         const bill = findBillById(gov, gov.pendingAssent.id);
@@ -1362,10 +1278,6 @@
       gov.sim.debt = Math.max(0, gov.sim.debt - balance);
       gov.sim.approval = Math.max(5, Math.min(98, gov.sim.approval + qGrowth * 0.8 + (health + soc - 20) * 0.05 - Math.max(0, gov.sim.taxRate - 35) * 0.15));
       gov.sim.stability = Math.max(5, Math.min(99, gov.sim.stability + (qGrowth > 0 ? 0.5 : -1.2)));
-      if (!gov.activeCrisis && Math.random() < 0.35) {
-        if (gov.linkedDispatches?.length && Math.random() < 0.6) await triggerDispatchStoryAndEvent(gov, api, gov.linkedDispatches[Math.floor(Math.random() * gov.linkedDispatches.length)]);
-        else gov.activeCrisis = CRISIS_POOL[Math.floor(Math.random() * CRISIS_POOL.length)];
-      }
       gov.gazette.unshift({ time: new Date().toLocaleTimeString(), type: `Q${gov.sim.quarter} BUDGET`, text: `Q${gov.sim.quarter}: GDP ${qGrowth >= 0 ? "+" : ""}${qGrowth.toFixed(2)}%, Balance ${balance >= 0 ? "+" : ""}${Math.round(balance).toLocaleString()}, Approval ${gov.sim.approval.toFixed(1)}%.` });
       statusBanner = `Q${gov.sim.quarter}: Growth ${qGrowth >= 0 ? "+" : ""}${qGrowth.toFixed(2)}%`;
       await storageSet(appState); renderPanel();
@@ -1429,14 +1341,14 @@
       });
     });
   }
-
+  // === END OF PART 3 — PASTE PART 4 DIRECTLY BELOW THIS LINE ===
   function renderBuilderTab(body, api, gov) {
     const options = Object.entries(GOV_ARCHETYPES).map(([k, v]) => `<option value="${k}" ${k === gov.archetypeKey ? "selected" : ""}>${escapeHtml(v.label)}</option>`).join("");
     const factionInputs = gov.factions.map((f, idx) => `
       <div class="nsgov-card" style="padding:8px;margin-top:6px;">
-        <div class="nsgov-row" style="gap:6px;">
+        <div class="nsgov-row" style="gap:6px;flex-wrap:wrap;">
           <input type="color" class="nsgov-fac-color" data-idx="${idx}" value="${escapeHtml(f.color || "#3b82f6")}" style="width:32px;height:28px;padding:0;border:none;" />
-          <input type="text" class="nsgov-fac-name" data-idx="${idx}" value="${escapeHtml(f.name)}" style="flex:2;" />
+          <input type="text" class="nsgov-fac-name" data-idx="${idx}" value="${escapeHtml(f.name)}" style="flex:2;min-width:120px;" />
           <input type="number" class="nsgov-fac-seats" data-idx="${idx}" min="0" max="10000" value="${f.seats}" style="width:65px;" />
           <label style="font-size:11px;margin:0;flex-direction:row;align-items:center;"><input type="checkbox" class="nsgov-fac-gov" data-idx="${idx}" ${f.inGov ? "checked" : ""} /> Ruling</label>
           <label style="font-size:11px;margin:0;flex-direction:row;align-items:center;"><input type="checkbox" class="nsgov-fac-ally" data-idx="${idx}" ${f.allied ? "checked" : ""} /> Working Together</label>
@@ -1449,8 +1361,23 @@
         </div>
       </div>`).join("");
 
+    const ministerInputs = (gov.ministers || []).map((m, idx) => `
+      <div class="nsgov-card" style="padding:8px;margin-top:6px;">
+        <div class="nsgov-row" style="gap:6px;">
+          <input type="text" class="nsgov-min-role" data-idx="${idx}" value="${escapeHtml(m.role)}" placeholder="Title / Portfolio" style="flex:1;" />
+          <input type="text" class="nsgov-min-holder" data-idx="${idx}" value="${escapeHtml(m.holder)}" placeholder="Minister Name" style="flex:1;" />
+          <button type="button" class="nsgov-min-del danger" data-idx="${idx}">&times;</button>
+        </div>
+        <div class="nsgov-row" style="gap:6px;margin-top:4px;">
+          <select class="nsgov-min-dept" data-idx="${idx}" style="flex:1;">
+            ${MINISTRIES.map((dept) => `<option value="${dept}" ${dept === m.ministry ? "selected" : ""}>${dept}</option>`).join("")}
+          </select>
+          <input type="text" class="nsgov-min-party" data-idx="${idx}" value="${escapeHtml(m.faction)}" placeholder="Party" style="flex:1;" />
+        </div>
+      </div>`).join("");
+
     body.innerHTML = `
-      <div class="nsgov-card"><h3>Choose Your Style of Government</h3><label>Template<select id="nsgov-arch-select">${options}</select></label><button id="nsgov-apply-template" type="button" style="margin-top:8px;">Apply Template (Resets Factions)</button></div>
+      <div class="nsgov-card"><h3>Choose Your Style of Government</h3><label>Template<select id="nsgov-arch-select">${options}</select></label><button id="nsgov-apply-template" type="button" style="margin-top:8px;">Apply Template (Resets Factions &amp; Ministers)</button></div>
       <div class="nsgov-card">
         <h3>Customize Institutions &amp; Leaders</h3>
         <label>Official Name<input id="nsgov-ed-name" type="text" value="${escapeHtml(gov.customName)}" /></label>
@@ -1463,19 +1390,28 @@
           <label>Auth<input id="nsgov-ed-auth" type="number" step="0.1" min="-1" max="1" value="${gov.compass.authority}" /></label>
         </div>
       </div>
+      <div class="nsgov-card"><div class="nsgov-row"><h3 style="margin:0;">Cabinet Ministers (Saved Per Nation)</h3><button id="nsgov-add-minister" type="button">+ Add Minister</button></div>${ministerInputs}</div>
       <div class="nsgov-card"><div class="nsgov-row"><h3 style="margin:0;">Parties / Factions</h3><button id="nsgov-add-faction" type="button">+ Add Party</button></div>${factionInputs}<button id="nsgov-save-builder" type="button" style="margin-top:10px;">Save Custom Government</button></div>
       <div class="nsgov-card"><h3>Backup / Share Constitution (JSON)</h3><textarea id="nsgov-json-box" rows="3" placeholder="Paste JSON here to import..."></textarea><div class="nsgov-btn-group"><button id="nsgov-export-json" type="button" class="secondary">Export JSON</button><button id="nsgov-import-json" type="button">Import JSON</button></div></div>`;
 
     document.getElementById("nsgov-apply-template").addEventListener("click", async () => {
       const fresh = createDefaultGovConfig(gov.nationId, document.getElementById("nsgov-arch-select").value, api);
-      fresh.enactedLaws = gov.enactedLaws; fresh.treaties = gov.treaties; fresh.linkedDispatches = gov.linkedDispatches; fresh.newsFeed = gov.newsFeed;
+      fresh.enactedLaws = gov.enactedLaws; fresh.treaties = gov.treaties; fresh.linkedDispatches = gov.linkedDispatches;
       fresh.gazette = [{ time: new Date().toLocaleTimeString(), type: "CONSTITUTION", text: `Reformed into ${fresh.customName}.` }, ...gov.gazette];
       appState.nations[gov.nationId].gov = fresh;
+      refreshSessionBills(fresh);
       statusBanner = `Reformed into ${fresh.customName}`;
       await storageSet(appState); renderPanel(); injectPageAdvisors();
     });
+    document.getElementById("nsgov-add-minister").addEventListener("click", async () => {
+      gov.ministers.push({ role: "Minister of State", ministry: "ADMINISTRATION", holder: "New Minister", faction: gov.factions[0]?.name || "Independent" });
+      await storageSet(appState); renderPanel();
+    });
+    body.querySelectorAll(".nsgov-min-del").forEach((btn) => {
+      btn.addEventListener("click", async () => { gov.ministers.splice(Number(btn.dataset.idx), 1); await storageSet(appState); renderPanel(); });
+    });
     document.getElementById("nsgov-add-faction").addEventListener("click", async () => {
-      gov.factions.push({ name: "New Civic Party", seats: 10, color: "#14b8a6", econ: 0, civil: 0.2, authority: 0, inGov: false });
+      gov.factions.push({ name: "New Civic Party", seats: 10, color: "#14b8a6", econ: 0, civil: 0.2, authority: 0, inGov: false, allied: false });
       await storageSet(appState); renderPanel();
     });
     body.querySelectorAll(".nsgov-fac-del").forEach((btn) => {
@@ -1494,6 +1430,10 @@
         civil: Math.max(-1, Math.min(1, parseFloat(document.getElementById("nsgov-ed-civil").value) || 0)),
         authority: Math.max(-1, Math.min(1, parseFloat(document.getElementById("nsgov-ed-auth").value) || 0))
       };
+      body.querySelectorAll(".nsgov-min-role").forEach((el) => { const i = Number(el.dataset.idx); gov.ministers[i].role = el.value.trim() || gov.ministers[i].role; });
+      body.querySelectorAll(".nsgov-min-holder").forEach((el) => { const i = Number(el.dataset.idx); gov.ministers[i].holder = el.value.trim() || gov.ministers[i].holder; });
+      body.querySelectorAll(".nsgov-min-dept").forEach((el) => { gov.ministers[Number(el.dataset.idx)].ministry = el.value; });
+      body.querySelectorAll(".nsgov-min-party").forEach((el) => { const i = Number(el.dataset.idx); gov.ministers[i].faction = el.value.trim() || gov.ministers[i].faction; });
       body.querySelectorAll(".nsgov-fac-color").forEach((el) => { gov.factions[Number(el.dataset.idx)].color = el.value; });
       body.querySelectorAll(".nsgov-fac-name").forEach((el) => { const i = Number(el.dataset.idx); gov.factions[i].name = el.value.trim() || gov.factions[i].name; });
       body.querySelectorAll(".nsgov-fac-seats").forEach((el) => { gov.factions[Number(el.dataset.idx)].seats = Math.max(0, parseInt(el.value, 10) || 0); });
@@ -1502,9 +1442,8 @@
       body.querySelectorAll(".nsgov-fac-econ").forEach((el) => { gov.factions[Number(el.dataset.idx)].econ = parseFloat(el.value) || 0; });
       body.querySelectorAll(".nsgov-fac-civil").forEach((el) => { gov.factions[Number(el.dataset.idx)].civil = parseFloat(el.value) || 0; });
       body.querySelectorAll(".nsgov-fac-auth").forEach((el) => { gov.factions[Number(el.dataset.idx)].authority = parseFloat(el.value) || 0; });
-      gov.ministers = createDefaultMinisters(gov.factions);
       refreshSessionBills(gov);
-      statusBanner = "Saved custom government & regenerated legislative agenda.";
+      statusBanner = "Saved custom government, ministers, & parties for " + gov.nationId + ".";
       await storageSet(appState); renderPanel(); injectPageAdvisors();
     });
     document.getElementById("nsgov-export-json").addEventListener("click", () => {
@@ -1516,6 +1455,7 @@
         const parsed = JSON.parse(document.getElementById("nsgov-json-box").value);
         parsed.nationId = gov.nationId;
         appState.nations[gov.nationId].gov = ensureGovDefaults(parsed);
+        refreshSessionBills(appState.nations[gov.nationId].gov);
         statusBanner = "Imported custom government JSON!";
         await storageSet(appState); renderPanel(); injectPageAdvisors();
       } catch { statusBanner = "Invalid JSON in import box."; document.getElementById("nsgov-status").textContent = statusBanner; }
@@ -1529,20 +1469,87 @@
     document.getElementById("nsgov-clear-gazette").addEventListener("click", async () => { gov.gazette = []; await storageSet(appState); renderPanel(); });
   }
 
+  function showEventPopupToast(evt) {
+    if (!evt) return;
+    let toast = document.getElementById("nsgov-toast");
+    if (!toast) { toast = document.createElement("div"); toast.id = "nsgov-toast"; document.body.appendChild(toast); }
+    toast.classList.remove("nsgov-hidden");
+    toast.innerHTML = `
+      <div class="nsgov-toast-title">&#9888; Event: ${escapeHtml(evt.title)}</div>
+      <div>${escapeHtml(evt.desc)}</div>
+      <div class="nsgov-toast-actions">
+        <button type="button" id="nsgov-toast-open">Respond Now</button>
+        <button type="button" id="nsgov-toast-dismiss" class="secondary">Dismiss</button>
+      </div>`;
+    document.getElementById("nsgov-toast-open").addEventListener("click", () => {
+      toast.classList.add("nsgov-hidden");
+      document.getElementById("nsgov-drawer")?.classList.remove("nsgov-hidden");
+      currentTab = "overview";
+      renderPanel();
+    });
+    document.getElementById("nsgov-toast-dismiss").addEventListener("click", () => toast.classList.add("nsgov-hidden"));
+    const lbl = document.getElementById("nsgov-launcher-label");
+    if (lbl) lbl.textContent = "⚠️ Event Pending!";
+  }
+
+  function recordPendingIssueChoice(nationId, issueTitle, optionText) {
+    try {
+      localStorage.setItem(PENDING_ISSUE_KEY, JSON.stringify({ nationId, issueTitle, optionText, ts: Date.now() }));
+    } catch {}
+  }
+
+  async function processPendingIssueEvent() {
+    let raw = null;
+    try { raw = localStorage.getItem(PENDING_ISSUE_KEY); } catch {}
+    if (!raw) return;
+    try { localStorage.removeItem(PENDING_ISSUE_KEY); } catch {}
+
+    let pending;
+    try { pending = JSON.parse(raw); } catch { return; }
+    if (!pending || Date.now() - (pending.ts || 0) > 5 * 60 * 1000) return;
+
+    const targetId = normalizeNationId(pending.nationId || appState.activeNation);
+    if (!targetId) return;
+    if (!appState.nations[targetId]) appState.nations[targetId] = { api: null, gov: createDefaultGovConfig(targetId) };
+    const bundle = appState.nations[targetId];
+    bundle.gov = ensureGovDefaults(bundle.gov);
+
+    const evt = buildEventFromAnsweredIssue(pending.issueTitle, pending.optionText, bundle.gov, bundle.api);
+    bundle.gov.activeCrisis = evt;
+    bundle.gov.gazette.unshift({
+      time: new Date().toLocaleTimeString(),
+      type: "ISSUE AFTERMATH",
+      text: `Answered "${pending.issueTitle}" -> Triggered event: ${evt.title}`
+    });
+    statusBanner = `Issue aftermath event: ${evt.title}`;
+    await storageSet(appState);
+
+    if (normalizeNationId(appState.activeNation) === targetId) {
+      renderPanel();
+      showEventPopupToast(evt);
+    }
+  }
+
   function injectPageAdvisors() {
     document.querySelectorAll(".nsgov-issue-badge, .nsgov-issue-toolbar").forEach((el) => el.remove());
     const bundle = getActiveBundle();
     if (!bundle) return;
-    const { api, gov } = bundle;
+    const { gov } = bundle;
 
     const choiceButtons = Array.from(document.querySelectorAll('button[name^="choice-"], input[type="submit"][name^="choice-"]')).filter((btn) => btn.name !== "choice--1");
     if (choiceButtons.length) {
+      const issueTitle = (document.querySelector("#content h2, #content h1, .dilemma h2, .dpaper h2")?.textContent || "National Issue").trim();
       let bestBtn = null, bestScore = -1, bestAnalysis = null;
+
       for (const btn of choiceButtons) {
         const container = btn.closest("li") || btn.closest(".diloption") || btn.parentElement;
         if (!container) continue;
-        const analysis = analyzeIssueOptionText(container.textContent || "", gov);
+        const optText = (container.textContent || "").trim();
+        const analysis = analyzeIssueOptionText(optText, gov);
         if (analysis.compositeScore > bestScore) { bestScore = analysis.compositeScore; bestBtn = btn; bestAnalysis = analysis; }
+
+        btn.addEventListener("click", () => recordPendingIssueChoice(gov.nationId, issueTitle, optText));
+
         const ayes = analysis.vote.breakdown.filter((b) => b.supports).map((b) => b.name).join(", ") || "None";
         const badge = document.createElement("div");
         badge.className = "nsgov-issue-badge";
@@ -1550,15 +1557,15 @@
         badge.innerHTML = `<div><strong>&#127963; ${escapeHtml(gov.customName)} Match: ${analysis.compositeScore}%</strong> <span>(${escapeHtml(gov.legislatureTitle)}: ${analysis.vote.yesPct}% Aye${escapeHtml(minText)})</span></div><div class="nsgov-muted" style="margin:2px 0 0;">Supported by: ${escapeHtml(ayes)}</div>`;
         container.appendChild(badge);
       }
+
       if (bestBtn && bestAnalysis) {
         const form = bestBtn.closest("form") || bestBtn.parentElement;
         const toolbar = document.createElement("div");
         toolbar.className = "nsgov-issue-toolbar";
         toolbar.innerHTML = `<div><strong>&#127963; Cabinet Recommendation (${escapeHtml(gov.customName)}):</strong> Option <code>${escapeHtml(bestBtn.name.replace("choice-", "#"))}</code> scored <strong>${bestScore}%</strong> (${bestAnalysis.vote.yesPct}% legislative support).</div><button type="button" id="nsgov-enact-rec-btn">Vote with Cabinet Recommendation</button>`;
         form.parentElement.insertBefore(toolbar, form);
-        document.getElementById("nsgov-enact-rec-btn").addEventListener("click", async () => {
-          gov.gazette.unshift({ time: new Date().toLocaleTimeString(), type: "ISSUE VOTE", text: `${gov.customName} enacted Option ${bestBtn.name.replace("choice-", "#")} (${bestScore}% alignment).` });
-          await storageSet(appState); bestBtn.click();
+        document.getElementById("nsgov-enact-rec-btn").addEventListener("click", () => {
+          bestBtn.click();
         });
       }
       return;
@@ -1570,13 +1577,14 @@
       const domText = (document.querySelector("#content .dispatch, #content .factbook, #content")?.textContent || "").slice(0, 6000);
       const toolbar = document.createElement("div");
       toolbar.className = "nsgov-issue-toolbar";
-      toolbar.innerHTML = `<div><strong>&#128240; Government Press Link (${escapeHtml(gov.customName)}):</strong> Extract this page's text to create a news story &amp; national event.</div><button type="button" id="nsgov-link-this-page">Link Dispatch / Factbook &amp; Generate Event</button>`;
+      toolbar.innerHTML = `<div><strong>&#128214; Factbook / Dispatch Reader (${escapeHtml(gov.customName)}):</strong> Add a clean summary of this page to your nation's cabinet reference.</div><button type="button" id="nsgov-link-this-page">Summarize &amp; Save to Government</button>`;
       contentHost.prepend(toolbar);
       document.getElementById("nsgov-link-this-page").addEventListener("click", async () => {
-        const linkObj = await fetchDispatchOrFactbook(window.location.href, gov.nationId, pageTitle, domText);
+        const linkObj = await fetchAndSummarizeDispatch(window.location.href, gov.nationId, pageTitle, domText);
         gov.linkedDispatches.unshift(linkObj);
         gov.linkedDispatches = gov.linkedDispatches.slice(0, 15);
-        await triggerDispatchStoryAndEvent(gov, api, linkObj);
+        statusBanner = `Summarized "${linkObj.title}" (${linkObj.words} words)`;
+        await storageSet(appState);
         document.getElementById("nsgov-drawer")?.classList.remove("nsgov-hidden");
         currentTab = "overview";
         renderPanel();
@@ -1595,74 +1603,6 @@
     }
   }
 
-  function showEventPopupToast(evt) {
-    if (!evt) return;
-    let toast = document.getElementById("nsgov-toast");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "nsgov-toast";
-      document.body.appendChild(toast);
-    }
-    toast.classList.remove("nsgov-hidden");
-    toast.innerHTML = `
-      <div class="nsgov-toast-title">&#9888; Breaking Event: ${escapeHtml(evt.title)}</div>
-      <div>${escapeHtml(evt.desc)}</div>
-      <div class="nsgov-toast-actions">
-        <button type="button" id="nsgov-toast-open">Respond Now</button>
-        <button type="button" id="nsgov-toast-dismiss" class="secondary">Dismiss</button>
-      </div>
-    `;
-    document.getElementById("nsgov-toast-open").addEventListener("click", () => {
-      toast.classList.add("nsgov-hidden");
-      document.getElementById("nsgov-drawer")?.classList.remove("nsgov-hidden");
-      currentTab = "overview";
-      renderPanel();
-    });
-    document.getElementById("nsgov-toast-dismiss").addEventListener("click", () => {
-      toast.classList.add("nsgov-hidden");
-    });
-    const lbl = document.getElementById("nsgov-launcher-label");
-    if (lbl) lbl.textContent = "⚠️ Event Pending!";
-  }
-
-  async function maybeTriggerAutoEvent() {
-    const bundle = getActiveBundle();
-    if (!bundle) return;
-    const { api, gov } = bundle;
-    const intervalSec = gov.autoEventSec ?? 180;
-    if (intervalSec <= 0) return;
-
-    if (gov.activeCrisis) {
-      const lbl = document.getElementById("nsgov-launcher-label");
-      if (lbl) lbl.textContent = "⚠️ Event Pending!";
-      return;
-    }
-
-    const now = Date.now();
-    if (!gov.lastAutoEventAt) {
-      gov.lastAutoEventAt = now - Math.floor(intervalSec * 500);
-      await storageSet(appState);
-      return;
-    }
-    if (now - gov.lastAutoEventAt < intervalSec * 1000) return;
-
-    gov.lastAutoEventAt = now;
-    if (gov.linkedDispatches?.length && Math.random() < 0.7) {
-      const pick = gov.linkedDispatches[Math.floor(Math.random() * gov.linkedDispatches.length)];
-      await triggerDispatchStoryAndEvent(gov, api, pick);
-    } else {
-      gov.activeCrisis = CRISIS_POOL[Math.floor(Math.random() * CRISIS_POOL.length)];
-      gov.gazette.unshift({
-        time: new Date().toLocaleTimeString(),
-        type: "BREAKING EVENT",
-        text: `${gov.activeCrisis.title}: ${gov.activeCrisis.desc}`
-      });
-      await storageSet(appState);
-    }
-    renderPanel();
-    showEventPopupToast(gov.activeCrisis);
-  }
-
   async function init() {
     ensureShellDOM();
     appState = await storageGet();
@@ -1670,9 +1610,8 @@
     if (detected) { appState.activeNation = normalizeNationId(detected); await storageSet(appState); }
     renderPanel();
     injectPageAdvisors();
+    await processPendingIssueEvent();
     if (appState.activeNation) await syncActiveNation(false);
-    setTimeout(maybeTriggerAutoEvent, 4000);
-    setInterval(maybeTriggerAutoEvent, 30000);
   }
 
   init();
