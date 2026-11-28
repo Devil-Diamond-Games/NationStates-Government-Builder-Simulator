@@ -47,6 +47,8 @@ ns-government-extension/
 │   ├── small.png
 │   ├── medium.png
 │   └── large.png
+├── Disclaimer
+├── LICENSE
 ├── manifest.json
 ├── Political Compass Guide (-1.0 to +1.0)
 ├── styles.css
