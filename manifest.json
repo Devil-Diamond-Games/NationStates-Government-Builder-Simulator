@@ -2,7 +2,12 @@
   "manifest_version": 3,
   "name": "NationStates Government Builder & Simulator",
   "version": "2.0.0",
-  "description": "Adds an interactive government system (parliament, cabinet, laws, budget simulator, and issue advisor) linked to your NationStates nation via the NS API.",
+  "description": "Adds a persistent interactive government system (custom styles, ministers, procedural legislature, fiscal simulator, factbook summarizer, and issue-linked events) to NationStates.",
+  "icons": {
+    "16": "icons/small.png",
+    "48": "icons/medium.png",
+    "128": "icons/large.png"
+  },
   "permissions": ["storage"],
   "host_permissions": ["https://www.nationstates.net/*"],
   "content_scripts": [
