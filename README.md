@@ -43,7 +43,11 @@ A browser extension (Manifest V3) for **NationStates** (`https://www.nationstate
 
 ```text
 ns-government-extension/
-├── manifest.json   # Manifest V3 extension configuration
-├── styles.css      # UI styles for drawer, cards, summaries, and event toast
-├── content.js      # NationStates API client, simulation engine, and UI
-└── README.md       # Documentation
+├── icons/
+│   ├── small.png
+│   ├── medium.png
+│   └── large.png
+├── manifest.json
+├── styles.css
+├── content.js
+└── README.md
