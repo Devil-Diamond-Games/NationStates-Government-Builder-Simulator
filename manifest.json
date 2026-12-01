@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NationStates Government Builder & Simulator",
-  "version": "2.0.0",
+  "version": "3.0.2",
   "description": "Adds a persistent interactive government system (custom styles, ministers, procedural legislature, fiscal simulator, factbook summarizer, and issue-linked events) to NationStates.",
   "icons": {
     "16": "icons/small.png",
