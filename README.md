@@ -60,6 +60,12 @@ This browser extension was created with the assistance of AI. While all features
 * **Issue Advisor (`#1, #2, #3`) & Issue-Linked Events:** Scores every NationStates Dilemma option (`Option #1`, `#2`, `#3`) against your government compass, parties, and ministries, provides a 1-click **Vote with Cabinet Recommendation** button, and triggers a tailored follow-up **National Event** toast whenever you answer any Issue.
 * **Diplomacy & World Assembly (`Diplomacy & WA`):** Foreign Policy Doctrines, live General Assembly (`wa=3`) & Security Council (`wa=2`) recommendations (plus inline banners on WA voting pages), live Regional Government & Officers (`X/W/S/A/B/C/E/P`) inspection, and Bilateral Treaties.
 
+### 8. Safety, Cooldowns & API Etiquette
+* **Shared API Rate Limiter:** Every NationStates API request goes through one limiter that is shared by all open tabs and survives page reloads. Calls are spaced at least one second apart, the `RateLimit-Remaining` / `RateLimit-Reset` headers are honored, and an HTTP `429` pauses the extension for the `Retry-After` time (30 seconds if none is given).
+* **Action Cooldowns:** Repeatable boosts (National Address, Cabinet Retreat, backing / reassuring / replacing a minister, Healthcare and Education boosts, manual events, snap elections) have per-nation cooldowns, shown as a message with the time remaining. The durations are listed in `ACTION_COOLDOWNS_MS` at the top of the limiter section of `content.js`.
+* **Safe Imports:** `Import JSON` validates everything you paste. Numbers are range-checked, text has `<`, `>` and `"` removed, unknown or dangerous keys are dropped, and temporary state (pending bills, active events) is never imported. If saved data is ever damaged, the panel offers a **Reset this nation's government** button instead of failing to load.
+* **Multi-Tab Safe:** Open tabs stay in sync with each other, and only one tab advances the quarter at a time. The Gazette keeps the most recent 200 entries.
+
 ---
 
 ## File Structure
