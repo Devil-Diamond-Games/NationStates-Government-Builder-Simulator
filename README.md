@@ -79,7 +79,7 @@ ns-government-extension/
 ├── Disclaimer
 ├── LICENSE
 ├── manifest.json # Manifest V3 extension configuration
-├── Political Compass Guide (-1.0 to +1.0)
+├── Political Compass Guide.md
 ├── styles.css # UI styles for drawer, SVG cards, nation tab panels & toast
 ├── content.js # NationStates API v13 client, simulation engine, and UI
 └── README.md # Documentation
