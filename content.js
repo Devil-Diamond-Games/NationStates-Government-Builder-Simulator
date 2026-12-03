@@ -179,10 +179,6 @@
     { words: ["foreign aid", "refugee", "treaty", "united", "diplomat", "humanitarian"], econ: -0.2, civil: 0.5, authority: -0.2, ministry: "INTERNATIONALAID" }
   ];
 
-  let lastApiCallAt = 0;
-  let rateRemaining = null;
-  let rateResetAt = 0;
-
   function escapeHtml(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -258,24 +254,168 @@
     return urlMatch ? urlMatch[1] : "";
   }
 
+  // === RATE LIMITER & ACTION COOLDOWNS START ===
+  // Shared across every page load and every open NationStates tab: the state
+  // lives in extension storage (under its own keys, never inside appState, so
+  // saving the game cannot overwrite it) and every read-modify-write runs
+  // inside a Web Lock so two tabs cannot both claim the same slot.
+  const RATE_KEY = "ns_gov_sim_ratelimit_v1";
+  const COOLDOWN_KEY = "ns_gov_sim_cooldowns_v1";
+  const API_MIN_GAP_MS = 1000;          // <= 30 calls per 30s, well under the API's 50
+  const DEFAULT_RETRY_AFTER_S = 30;     // used when a 429 arrives without Retry-After
+
+  // How long each repeatable in-game action stays locked after use (per nation).
+  // Tune freely; set a value to 0 to disable that cooldown.
+  const ACTION_COOLDOWNS_MS = {
+    address: 5 * 60 * 1000,        // National Address
+    retreat: 10 * 60 * 1000,       // Cabinet Retreat
+    back: 3 * 60 * 1000,           // Publicly back a minister (per minister)
+    reassure: 5 * 60 * 1000,       // +2% budget reassurance (per minister)
+    replace: 5 * 60 * 1000,        // Replace a minister (per minister)
+    boostHealth: 3 * 60 * 1000,    // Boost Healthcare (+2%)
+    boostEdu: 3 * 60 * 1000,       // Boost Education (+2%)
+    triggerEvent: 2 * 60 * 1000,   // Manually trigger a national event
+    snapElection: 10 * 60 * 1000   // Snap election / council reshuffle
+  };
+
+  class RateLimitError extends Error {
+    constructor(message, retryAfterMs) {
+      super(message);
+      this.name = "RateLimitError";
+      this.retryAfterMs = retryAfterMs;
+    }
+  }
+
+  function kvGet(key, fallback) {
+    return new Promise((resolve) => {
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        chrome.storage.local.get([key], (res) => resolve(res && res[key] !== undefined ? res[key] : fallback));
+      } else {
+        try {
+          const raw = localStorage.getItem(key);
+          resolve(raw ? JSON.parse(raw) : fallback);
+        } catch { resolve(fallback); }
+      }
+    });
+  }
+
+  function kvSet(key, value) {
+    return new Promise((resolve) => {
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        chrome.storage.local.set({ [key]: value }, () => resolve());
+      } else {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+        resolve();
+      }
+    });
+  }
+
+  let localLockChain = Promise.resolve();
+  function withLock(name, fn) {
+    if (typeof navigator !== "undefined" && navigator.locks && navigator.locks.request) {
+      return navigator.locks.request(name, fn);   // shared by all tabs of this origin
+    }
+    const run = localLockChain.then(() => fn());  // fallback: serialises within this tab only
+    localLockChain = run.catch(() => {});
+    return run;
+  }
+
+  function sleepMs(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+  function formatWait(ms) {
+    const s = Math.max(1, Math.ceil(ms / 1000));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60), r = s % 60;
+    return r ? `${m}m ${r}s` : `${m}m`;
+  }
+
+  function freshRateState(saved) {
+    return Object.assign({ blockedUntil: 0, remaining: null, resetAt: 0, lastCallAt: 0 }, saved || {});
+  }
+
+  // Called before every API request. Waits for a free slot, or throws
+  // RateLimitError if NationStates told us to back off.
+  function reserveApiSlot() {
+    return withLock("nsgov-api-slot", async () => {
+      const st = freshRateState(await kvGet(RATE_KEY, {}));
+      let now = Date.now();
+      if (st.blockedUntil > now) {
+        const ms = st.blockedUntil - now;
+        throw new RateLimitError(`NationStates asked for a pause. Try again in ${formatWait(ms)}.`, ms);
+      }
+      if (st.remaining !== null && st.remaining <= 1 && now < st.resetAt) {
+        const ms = st.resetAt - now;
+        throw new RateLimitError(`API rate limit cooling down. Try again in ${formatWait(ms)}.`, ms);
+      }
+      const wait = st.lastCallAt + API_MIN_GAP_MS - now;
+      if (wait > 0) { await sleepMs(wait); now = Date.now(); }
+      st.lastCallAt = now;
+      await kvSet(RATE_KEY, st);
+    });
+  }
+
+  // Called after every API response. Returns how long we must stay quiet (ms) if
+  // the server answered 429, otherwise 0.
+  function recordApiResponse(resp) {
+    return withLock("nsgov-api-slot", async () => {
+      const st = freshRateState(await kvGet(RATE_KEY, {}));
+      const now = Date.now();
+      const rem = resp.headers.get("RateLimit-Remaining");
+      const rst = resp.headers.get("RateLimit-Reset");
+      if (rem !== null && !Number.isNaN(parseInt(rem, 10))) st.remaining = parseInt(rem, 10);
+      if (rst !== null && !Number.isNaN(parseFloat(rst))) st.resetAt = now + parseFloat(rst) * 1000;
+      let pauseMs = 0;
+      if (resp.status === 429) {
+        const ra = parseFloat(resp.headers.get("Retry-After"));
+        pauseMs = (Number.isFinite(ra) && ra > 0 ? ra : DEFAULT_RETRY_AFTER_S) * 1000;
+        st.blockedUntil = Math.max(st.blockedUntil || 0, now + pauseMs);
+      }
+      await kvSet(RATE_KEY, st);
+      return pauseMs;
+    });
+  }
+
+  // Tries to start a cooldown-limited action. Resolves { ok: true } and starts
+  // the cooldown, or { ok: false, waitMs } if it is still locked.
+  // scope lets one action have separate cooldowns (e.g. per minister).
+  function claimAction(nationId, actionKey, scope = "") {
+    const ms = ACTION_COOLDOWNS_MS[actionKey] || 0;
+    if (!ms) return Promise.resolve({ ok: true, waitMs: 0 });
+    const slot = `${normalizeNationId(nationId)}|${actionKey}${scope ? "|" + scope : ""}`;
+    return withLock("nsgov-cooldowns", async () => {
+      const all = await kvGet(COOLDOWN_KEY, {});
+      const now = Date.now();
+      for (const k of Object.keys(all)) if (all[k] <= now) delete all[k];   // prune expired
+      if (all[slot] > now) return { ok: false, waitMs: all[slot] - now };
+      all[slot] = now + ms;
+      await kvSet(COOLDOWN_KEY, all);
+      return { ok: true, waitMs: 0 };
+    });
+  }
+  // === RATE LIMITER & ACTION COOLDOWNS END ===
+
+  // UI wrapper: resolves true if the action may proceed; otherwise shows the
+  // remaining wait (status banner, or a toast on NationStates page widgets).
+  async function guardAction(nationId, actionKey, label, scope = "", asToast = false) {
+    const res = await claimAction(nationId, actionKey, scope);
+    if (res.ok) return true;
+    const msg = `${label} is on cooldown (${formatWait(res.waitMs)} left).`;
+    if (asToast) showEventPopupToast({ title: "On cooldown", desc: msg });
+    else { statusBanner = msg; renderPanel(); }
+    return false;
+  }
+
   async function apiFetchXml(paramsObj, rawQ = null) {
-    const now = Date.now();
-    if (rateRemaining !== null && rateRemaining <= 1 && now < rateResetAt) {
-      throw new Error(`API rate limit cooling down. Try again in ${Math.ceil((rateResetAt - now) / 1000)}s.`);
-    }
-    if (now - lastApiCallAt < 1000) {
-      await new Promise((r) => setTimeout(r, 1000 - (now - lastApiCallAt)));
-    }
+    await reserveApiSlot();
     const params = new URLSearchParams({ ...paramsObj, v: API_VERSION, script: SCRIPT_ID });
     let url = `${API_URL}?${params.toString()}`;
     if (rawQ) url += `&q=${rawQ}`;
 
-    lastApiCallAt = Date.now();
     const resp = await fetch(url, { credentials: "omit" });
-    const rem = resp.headers.get("RateLimit-Remaining");
-    const rst = resp.headers.get("RateLimit-Reset");
-    if (rem !== null) rateRemaining = parseInt(rem, 10);
-    if (rst !== null) rateResetAt = Date.now() + parseFloat(rst) * 1000;
+    const pauseMs = await recordApiResponse(resp);
+    if (resp.status === 429) {
+      throw new RateLimitError(`NationStates is rate limiting this browser. Pausing for ${formatWait(pauseMs)}.`, pauseMs);
+    }
     if (!resp.ok) throw new Error(`NationStates API returned HTTP ${resp.status}.`);
 
     const doc = new DOMParser().parseFromString(await resp.text(), "application/xml");
@@ -1112,6 +1252,7 @@
       btn.addEventListener("click", async () => {
         const m = gov.ministers[Number(btn.dataset.idx)];
         if (!m) return;
+        if (!(await guardAction(gov.nationId, "back", `Backing ${m.holder}`, m.ministry))) return;
         m.loyalty = Math.min(100, (m.loyalty ?? 82) + 12);
         gov.sim.approval = Math.max(5, gov.sim.approval - 0.3);
         statusBanner = `Publicly backed ${m.holder} (+12% Loyalty -> ${m.loyalty}%).`;
@@ -1123,6 +1264,7 @@
       btn.addEventListener("click", async () => {
         const m = gov.ministers[Number(btn.dataset.idx)];
         if (!m) return;
+        if (!(await guardAction(gov.nationId, "reassure", `Budget reassurance for ${m.holder}`, m.ministry))) return;
         gov.sim.budget[m.ministry] = (gov.sim.budget[m.ministry] || 5) + 2;
         normalizeGovBudget(gov);
         m.loyalty = Math.min(100, (m.loyalty ?? 50) + 25);
@@ -1135,6 +1277,7 @@
       btn.addEventListener("click", async () => {
         const m = gov.ministers[Number(btn.dataset.idx)];
         if (!m) return;
+        if (!(await guardAction(gov.nationId, "replace", `Replacing the ${m.role}`, m.ministry))) return;
         const ruling = gov.factions.filter((f) => f.inGov);
         m.faction = ruling[0]?.name || gov.factions[0]?.name || m.faction;
         m.holder = `New ${m.role}`;
@@ -1163,12 +1306,14 @@
     });
 
     document.getElementById("nsgov-election-btn").addEventListener("click", async () => {
+      if (!(await guardAction(gov.nationId, "snapElection", gov.decreeMode ? "Council reshuffle" : "Snap election"))) return;
       const res = runElection(gov, gov.decreeMode ? "Council Reshuffle" : "Snap Election");
       statusBanner = `${gov.decreeMode ? "Council reshuffled" : "Election held"}: ${res.leader} leads (${res.coal}/${res.chamberSize})`;
       await storageSet(appState); renderPanel(); injectPageAdvisors();
     });
 
     document.getElementById("nsgov-address-btn").addEventListener("click", async () => {
+      if (!(await guardAction(gov.nationId, "address", "National address"))) return;
       gov.sim.approval = Math.min(98, gov.sim.approval + 1.5);
       gov.sim.stability = Math.min(98, gov.sim.stability + 2.0);
       boostAllMinistersLoyalty(gov, 3);
@@ -1178,6 +1323,7 @@
     });
 
     document.getElementById("nsgov-rally-btn").addEventListener("click", async () => {
+      if (!(await guardAction(gov.nationId, "retreat", "Cabinet retreat"))) return;
       boostAllMinistersLoyalty(gov, 6);
       gov.sim.stability = Math.min(98, gov.sim.stability + 1.0);
       gov.gazette.unshift({ time: new Date().toLocaleTimeString(), type: "CABINET RETREAT", text: `Held Cabinet Retreat to unify ministries (+6% Loyalty to all ministers).` });
@@ -1186,6 +1332,7 @@
     });
 
     document.getElementById("nsgov-crisis-btn").addEventListener("click", async () => {
+      if (!(await guardAction(gov.nationId, "triggerEvent", "Triggering another event"))) return;
       const pick = CRISIS_POOL[Math.floor(Math.random() * CRISIS_POOL.length)];
       gov.activeCrisis = pick;
       statusBanner = `Event triggered: ${pick.title}`;
@@ -2069,6 +2216,7 @@
       contentHost.prepend(box);
 
       document.getElementById("nsgov-tab-address").addEventListener("click", async () => {
+        if (!(await guardAction(tGov.nationId, "address", "National address", "", true))) return;
         tGov.sim.approval = Math.min(98, tGov.sim.approval + 1.5);
         tGov.sim.stability = Math.min(98, tGov.sim.stability + 2.0);
         boostAllMinistersLoyalty(tGov, 3);
@@ -2076,11 +2224,13 @@
         await storageSet(appState); renderPanel(); injectPageAdvisors();
       });
       document.getElementById("nsgov-tab-boost-health").addEventListener("click", async () => {
+        if (!(await guardAction(tGov.nationId, "boostHealth", "Healthcare boost", "", true))) return;
         tGov.sim.budget.HEALTHCARE = (tGov.sim.budget.HEALTHCARE || 10) + 2;
         normalizeGovBudget(tGov); updateMinisterLoyalty(tGov);
         await storageSet(appState); renderPanel(); injectPageAdvisors();
       });
       document.getElementById("nsgov-tab-boost-edu").addEventListener("click", async () => {
+        if (!(await guardAction(tGov.nationId, "boostEdu", "Education boost", "", true))) return;
         tGov.sim.budget.EDUCATION = (tGov.sim.budget.EDUCATION || 10) + 2;
         normalizeGovBudget(tGov); updateMinisterLoyalty(tGov);
         await storageSet(appState); renderPanel(); injectPageAdvisors();
@@ -2125,6 +2275,7 @@
         currentTab = "builder"; renderPanel();
       });
       document.getElementById("nsgov-tab-snap").addEventListener("click", async () => {
+        if (!(await guardAction(tGov.nationId, "snapElection", tGov.decreeMode ? "Council reshuffle" : "Snap election", "", true))) return;
         const res = runElection(tGov, tGov.decreeMode ? "Council Reshuffle" : "Snap Election");
         statusBanner = `Election held: ${res.leader} leads (${res.coalPct}%)`;
         await storageSet(appState); renderPanel(); injectPageAdvisors();
